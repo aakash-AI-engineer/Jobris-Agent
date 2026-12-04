@@ -1261,6 +1261,12 @@ class WellfoundAgent:
         model_used = self.pitch_generator.config.model
 
         if pre_block_reason is None:
+            fit = self.pitch_generator.analyze_role_fit(role_context)
+            self._emit(
+                f"Fit {fit.score}/100 ({fit.verdict}) for {role_context.role_title} @ "
+                f"{role_context.company_name} · matched: {', '.join(fit.matched_skills[:6]) or 'n/a'}"
+                + (f" · gaps: {', '.join(fit.missing_skills[:4])}" if fit.missing_skills else "")
+            )
             try:
                 for field, loc in zip(fields, field_locators):
                     max_chars = field.effective_max_chars(DEFAULT_NOTE_MAX_CHARS)

@@ -832,6 +832,8 @@ def make_handler(controller: DashboardController):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            # Allow the hosted Netlify page (public origin) to reach this local server in Chromium
+            self.send_header("Access-Control-Allow-Private-Network", "true")
 
         def do_OPTIONS(self) -> None:
             self.send_response(HTTPStatus.NO_CONTENT)
