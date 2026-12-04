@@ -1,0 +1,18 @@
+# Secrets & local environment
+.env
+
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Persistent browser profile & local SQLite databases
+playwright_profile/
+applications.db
+*.db-wal
+*.db-shm
+
+# Debug screenshots & logs
+debug_shots/
+*.log
