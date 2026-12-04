@@ -36,6 +36,30 @@ class PitchResult(BaseModel):
     fallback_used: bool = False
 
 
+class RoleFitReport(BaseModel):
+    """Deterministic fit analysis of a role against the grounded resume."""
+
+    score: int  # 0-100
+    verdict: str  # strong | moderate | weak
+    matched_skills: list[str] = []
+    missing_skills: list[str] = []
+    top_module_ids: list[str] = []
+    focus_points: list[str] = []
+
+
+# Screening question intents answered deterministically from the resume (no LLM, no hallucination)
+QUESTION_INTENTS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("work_authorization", ("authoriz", "visa", "sponsor", "eligible to work", "work permit", "legally")),
+    ("relocation", ("relocat", "bengaluru", "bangalore", "chennai", "coimbatore", "onsite", "on-site", "in office", "hybrid")),
+    ("links", ("portfolio", "github", "linkedin", "website", "personal site", "link to")),
+    ("compensation", ("salary", "compensation", "ctc", "expected pay", "pay expectation", "lpa")),
+    ("notice_period", ("notice period", "start date", "when can you start", "joining date", "available to start")),
+)
+
+_NUMERIC_CLAIM_RE = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:%|x\b|k\b|m\b|\+)?", re.IGNORECASE)
+_URL_RE = re.compile(r"https?://[^\s)\]]+|\b(?:www\.)?[a-z0-9-]+\.(?:com|io|dev|ai|me|in|app)(?:/[^\s)]*)?", re.IGNORECASE)
+
+
 BANNED_TERM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("confidential term 'Amazon Nova'", re.compile(r"\bamazon\s+nova\b", re.IGNORECASE)),
     ("confidential term 'Nova'", re.compile(r"\bnova\b", re.IGNORECASE)),
@@ -58,7 +82,9 @@ Strict guidelines:
 3. Reference one concrete detail from the job description, skills, or company mission so it clearly reads as written specifically for this role.
 4. Write 3 to 4 crisp, conversational, direct sentences (cover-letter style, first person). NEVER use clichés ("I am thrilled to apply", "I am excited to apply", "I am writing to express my interest", "fast-paced environment", "hit the ground running").
 5. Ground EVERY claim, metric, employer, project, and tool strictly in the provided Resume Profile and EXPERIENCE_MODULES. NEVER mention internal/confidential model names.
-6. Stay strictly within the character limit. Output ONLY the final message text (no markdown, no preambles)."""
+6. Use the ROLE FIT ANALYSIS: lead with the strongest matched requirement, and never claim experience with listed "missing" skills (if one matters, frame it honestly as adjacent experience).
+7. End with one confident, low-friction closing line (e.g., offering to walk through a relevant project) instead of generic sign-offs.
+8. Stay strictly within the character limit. Output ONLY the final message text (no markdown, no preambles)."""
 
 
 SCREENING_SYSTEM_PROMPT = """You are answering a specific Wellfound job application screening question on behalf of Aakash Karthikairaja.
@@ -68,7 +94,9 @@ Strict guidelines:
 2. Ground EVERY claim, metric, link, and tool strictly in the Resume Profile and EXPERIENCE_MODULES. Never fabricate links, posts, employers, or metrics, and never mention confidential internal model names.
 3. If the question asks for something outside the resume (e.g., a niche item not listed), stay honest and bridge concisely from the closest real production/ML project in the resume.
 4. If asked about logistics (work authorization in India, relocation to Bengaluru/Chennai/Coimbatore, portfolio/GitHub/LinkedIn links), answer directly using the exact resume details.
-5. Stay strictly within the character limit. Output ONLY the answer text."""
+5. If the question asks about years of experience with a tool, count only what the resume durations support; never inflate.
+6. Do not include numbers, metrics, or URLs unless they appear verbatim in the Resume Profile.
+7. Stay strictly within the character limit. Output ONLY the answer text."""
 
 
 class PitchGenerator:
@@ -82,6 +110,8 @@ class PitchGenerator:
         self.config = (llm_config or LLMConfig()).resolved()
         self.allow_fallback = allow_fallback
         self.candidate_context = format_candidate_context(CANDIDATE_PROFILE)
+        self._grounding_corpus = self._build_grounding_corpus()
+        self._fit_cache: dict[str, RoleFitReport] = {}
         self._client: OpenAI | None = None
         if self.config.api_key:
             self._client = OpenAI(
@@ -197,6 +227,130 @@ class PitchGenerator:
             head = cleaned[:slice_limit].rstrip()
         return f"{head}."
 
+    def _build_grounding_corpus(self) -> str:
+        parts = [self.candidate_context]
+        for mod in EXPERIENCE_MODULES:
+            parts.append(" ".join(str(v) for v in mod.values()))
+        return " ".join(parts).lower()
+
+    def find_grounding_violations(self, text: str, role_context: RoleContext | None = None) -> list[str]:
+        """Flag numeric claims or URLs that do not appear in the resume (or the job post itself)."""
+        allowed = self._grounding_corpus
+        if role_context is not None:
+            allowed += " " + " ".join(
+                [role_context.job_description, role_context.company_summary, role_context.role_title]
+            ).lower()
+        violations: list[str] = []
+        for match in _URL_RE.finditer(text):
+            url = match.group(0).lower().rstrip(".,;").removeprefix("https://").removeprefix("http://").removeprefix("www.")
+            if url and url not in allowed:
+                violations.append(f"unverified link '{match.group(0)}'")
+        for match in _NUMERIC_CLAIM_RE.finditer(text):
+            token = match.group(0).strip().lower()
+            digits = re.sub(r"[^0-9.]", "", token)
+            if not digits or len(digits) == 1 and not token.endswith(("%", "x", "+")):
+                continue  # small bare numbers ("2 projects") are low-risk
+            if digits not in allowed:
+                violations.append(f"unverified metric '{match.group(0).strip()}'")
+        return violations
+
+    def analyze_role_fit(self, role_context: RoleContext) -> RoleFitReport:
+        """Score how well the grounded resume matches the role (cached per job URL)."""
+        cache_key = role_context.job_url or f"{role_context.company_name}|{role_context.role_title}"
+        if cache_key in self._fit_cache:
+            return self._fit_cache[cache_key]
+
+        haystack = " ".join(
+            [role_context.role_title, " ".join(role_context.skills), role_context.job_description]
+        ).lower()
+        resume_stack = {t.lower() for t in CANDIDATE_PROFILE.core_stack}
+        for mod in EXPERIENCE_MODULES:
+            resume_stack.update(t.lower() for t in mod.get("stack", []))
+            resume_stack.update(t.replace("_", " ").lower() for t in mod.get("domain_tags", []))
+
+        role_skills = [s.strip() for s in role_context.skills if s.strip()]
+        matched: list[str] = []
+        missing: list[str] = []
+        for skill in role_skills:
+            sl = skill.lower()
+            if any(sl == r or sl in r or (len(r) > 2 and r in sl) for r in resume_stack):
+                matched.append(skill)
+            else:
+                missing.append(skill)
+        # Resume tools mentioned in the JD even if not tagged as skills
+        jd_hits = sorted({t for t in resume_stack if len(t) > 2 and re.search(rf"\b{re.escape(t)}\b", haystack)})
+        for hit in jd_hits:
+            if not any(hit == m.lower() for m in matched):
+                matched.append(hit)
+
+        ranked = self._rank_modules(role_context)
+        skill_ratio = len([m for m in matched if m in role_skills]) / len(role_skills) if role_skills else 0.5
+        breadth = min(len(jd_hits), 10) / 10
+        score = int(round(100 * (0.6 * skill_ratio + 0.4 * breadth)))
+        verdict = "strong" if score >= 65 else "moderate" if score >= 40 else "weak"
+
+        focus: list[str] = []
+        for line in re.split(r"[\n•\-–]|(?<=[.!?])\s", role_context.job_description):
+            line = line.strip()
+            if 25 <= len(line) <= 200 and any(re.search(rf"\b{re.escape(h)}\b", line.lower()) for h in jd_hits):
+                focus.append(line)
+            if len(focus) >= 3:
+                break
+
+        report = RoleFitReport(
+            score=score,
+            verdict=verdict,
+            matched_skills=matched[:12],
+            missing_skills=missing[:8],
+            top_module_ids=[m["id"] for m in ranked[:2]],
+            focus_points=focus,
+        )
+        self._fit_cache[cache_key] = report
+        return report
+
+    @staticmethod
+    def _format_fit_for_prompt(report: RoleFitReport) -> str:
+        lines = [
+            f"Fit score: {report.score}/100 ({report.verdict})",
+            f"Matched requirements: {', '.join(report.matched_skills) or 'none detected'}",
+            f"Missing (do NOT claim): {', '.join(report.missing_skills) or 'none'}",
+        ]
+        if report.focus_points:
+            lines.append("JD lines worth referencing: " + " | ".join(report.focus_points))
+        return "\n".join(lines)
+
+    @staticmethod
+    def classify_question(question_text: str) -> str:
+        """Return a deterministic intent for logistics questions, or 'open_ended'."""
+        q = question_text.lower()
+        for intent, keys in QUESTION_INTENTS:
+            if any(k in q for k in keys):
+                return intent
+        return "open_ended"
+
+    @staticmethod
+    def _deterministic_answer(intent: str) -> str | None:
+        p = CANDIDATE_PROFILE
+        if intent == "work_authorization":
+            return (
+                "Yes, I am authorized to work in India without sponsorship."
+                if p.work_authorized_india
+                else "I would require sponsorship to work in India."
+            )
+        if intent == "relocation":
+            return (
+                "Yes, I am open to relocating to Bengaluru, Chennai, or Coimbatore, and comfortable with remote or hybrid setups."
+                if p.willing_to_relocate
+                else "I prefer remote roles but am open to discussing hybrid arrangements."
+            )
+        if intent == "links":
+            return f"Portfolio: {p.portfolio_url} | GitHub: {p.github_url} | LinkedIn: {p.linkedin_url}"
+        if intent == "compensation":
+            return "I'm flexible and open to a competitive package aligned with the role's scope and market standards; happy to discuss specifics."
+        if intent == "notice_period":
+            return "I can start promptly and am flexible to align with your team's timeline."
+        return None
+
     @staticmethod
     def _rank_modules(role_context: RoleContext) -> list[dict[str, Any]]:
         """Rank EXPERIENCE_MODULES by keyword overlap with role title, skills, and JD."""
@@ -279,12 +433,19 @@ class PitchGenerator:
 
         raise PitchGenerationError("LLM request failed after retries.")
 
-    def _generate_with_guardrail(self, system_prompt: str, user_prompt: str) -> str:
-        """Generate text and reject/regenerate if confidential terms or clichés appear."""
+    def _generate_with_guardrail(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        role_context: RoleContext | None = None,
+    ) -> str:
+        """Generate text and reject/regenerate on confidential terms, clichés, or ungrounded claims."""
         current_prompt = user_prompt
         for attempt in range(3):
             draft = self._call_llm(system_prompt, current_prompt)
             violations = self.find_guardrail_violations(draft)
+            if role_context is not None:
+                violations += self.find_grounding_violations(draft, role_context)
             if not violations:
                 return draft
             logger.warning(
@@ -295,10 +456,10 @@ class PitchGenerator:
             current_prompt = (
                 f"{user_prompt}\n\n"
                 f"IMPORTANT CORRECTION: Your previous draft was rejected for containing: "
-                f"{', '.join(violations)}. Rewrite cleanly without any banned terms or clichés."
+                f"{', '.join(violations)}. Rewrite cleanly without any banned terms, clichés, or claims not present in the resume."
             )
         raise PitchGenerationError(
-            "Generated draft repeatedly violated post-generation confidentiality/cliché guardrail."
+            "Generated draft repeatedly violated post-generation confidentiality/cliché/grounding guardrail."
         )
 
     def _fit_within_chars(self, text: str, max_chars: int) -> str:
@@ -422,6 +583,7 @@ class PitchGenerator:
             else "Role Skills: See job description"
         )
 
+        fit = self.analyze_role_fit(role_context)
         user_prompt = (
             f"Target Character Limit: strictly <= {max_chars} characters\n"
             f"Company Name: {role_context.company_name}\n"
@@ -434,11 +596,12 @@ class PitchGenerator:
             f"{modules_block}\n\n"
             f"Resume Core Stack: {', '.join(CANDIDATE_PROFILE.core_stack[:18])}\n"
             f"Education: {'; '.join(CANDIDATE_PROFILE.education)}\n\n"
+            f"ROLE FIT ANALYSIS:\n{self._format_fit_for_prompt(fit)}\n\n"
             "Write the 3-4 sentence cover note now:"
         )
 
         try:
-            raw = self._generate_with_guardrail(COVER_NOTE_SYSTEM_PROMPT, user_prompt)
+            raw = self._generate_with_guardrail(COVER_NOTE_SYSTEM_PROMPT, user_prompt, role_context)
             fitted = self._fit_within_chars(raw, max_chars)
             return PitchResult(
                 pitch=fitted,
@@ -459,6 +622,17 @@ class PitchGenerator:
         max_chars: int = DEFAULT_NOTE_MAX_CHARS,
     ) -> PitchResult:
         """Draft a direct, factual 1-3 sentence answer for a custom screening textarea."""
+        intent = self.classify_question(question_text)
+        direct = self._deterministic_answer(intent)
+        if direct is not None:
+            return PitchResult(
+                pitch=self._trim_to_sentence_boundary(direct, max_chars),
+                model_used=f"resume-rule:{intent}",
+                selected_modules=[],
+                fallback_used=False,
+            )
+
+        fit = self.analyze_role_fit(role_context)
         ranked_modules = self._rank_modules(role_context)
         modules_block = self._format_modules_for_prompt(ranked_modules[:4])
 
@@ -470,11 +644,12 @@ class PitchGenerator:
             f"Screening Question:\n{question_text}\n\n"
             f"Resume Profile:\n{self.candidate_context}\n\n"
             f"Top Relevant EXPERIENCE_MODULES:\n{modules_block}\n\n"
+            f"ROLE FIT ANALYSIS:\n{self._format_fit_for_prompt(fit)}\n\n"
             "Write the direct 1-3 sentence answer now:"
         )
 
         try:
-            raw = self._generate_with_guardrail(SCREENING_SYSTEM_PROMPT, user_prompt)
+            raw = self._generate_with_guardrail(SCREENING_SYSTEM_PROMPT, user_prompt, role_context)
             fitted = self._fit_within_chars(raw, max_chars)
             return PitchResult(
                 pitch=fitted,

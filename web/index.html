@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jobris · Agent Ambo for Wellfound</title>
+  <meta name="description" content="Jobris — a grounded, resume-aware auto-apply agent for Wellfound AI/ML roles." />
+  <style>
+    :root {
+      --bg: #070a12; --glass: rgba(22, 30, 48, 0.55); --border: rgba(148, 163, 184, 0.16);
+      --text: #e6edf7; --muted: #93a4be; --accent: #818cf8; --green: #34d399; --amber: #fbbf24; --red: #f87171; --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text); line-height: 1.5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(900px 500px at 10% -10%, rgba(99, 102, 241, 0.28), transparent 60%),
+        radial-gradient(800px 500px at 110% 10%, rgba(56, 189, 248, 0.18), transparent 60%),
+        var(--bg);
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+    h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+    h1 span { color: var(--accent); }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--glass); font-size: 0.82rem; backdrop-filter: blur(12px); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px currentColor; }
+    .dot.live { background: var(--green); } .dot.off { background: var(--red); }
+    .card { background: var(--glass); border: 1px solid var(--border); border-radius: 16px; padding: 18px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .card h2 { margin: 0 0 12px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+    .grid { display: grid; gap: 16px; }
+    .stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 16px; }
+    .stat .v { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stat .l { color: var(--muted); font-size: 0.8rem; }
+    .main { grid-template-columns: 1.1fr 1fr; }
+    @media (max-width: 880px) { .main { grid-template-columns: 1fr; } }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    input { background: rgba(2, 6, 23, 0.6); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; width: 100px; }
+    button { cursor: pointer; border: 1px solid var(--border); background: rgba(129, 140, 248, 0.16); color: var(--text); padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 0.85rem; }
+    button:hover:not(:disabled) { background: rgba(129, 140, 248, 0.32); }
+    button.primary { background: var(--accent); color: #0b0f19; border-color: transparent; }
+    button.danger { background: rgba(248, 113, 113, 0.18); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    pre.log { margin: 0; max-height: 300px; overflow: auto; font: 0.76rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1; background: rgba(2, 6, 23, 0.6); border-radius: 10px; padding: 12px; white-space: pre-wrap; }
+    .list { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow: auto; }
+    .item { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: rgba(2, 6, 23, 0.35); }
+    .item .t { font-weight: 600; font-size: 0.9rem; }
+    .item .m { color: var(--muted); font-size: 0.76rem; word-break: break-all; }
+    .item .b { font-size: 0.83rem; margin-top: 8px; white-space: pre-wrap; }
+    .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+    .badge.applied { color: var(--green); } .badge.dry_run { color: var(--blue); } .badge.blocked { color: var(--amber); }
+    .row { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tabs button { padding: 6px 12px; font-size: 0.8rem; background: transparent; }
+    .tabs button.on { background: rgba(129, 140, 248, 0.28); }
+    .feat { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 16px; }
+    .feat p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+    .feat h3 { margin: 0 0 6px; font-size: 0.95rem; }
+    .banner { margin-bottom: 16px; font-size: 0.85rem; color: var(--muted); }
+    .banner code { color: var(--text); }
+    footer { margin-top: 26px; color: var(--muted); font-size: 0.78rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Jobris <span>·</span> Agent Ambo</h1>
+        <div class="sub">Resume-grounded auto-apply agent for Wellfound AI/ML roles</div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <span class="pill"><span id="dot" class="dot"></span><span id="conn">Connecting…</span></span>
+        <span class="pill" id="llm-pill">LLM: —</span>
+      </div>
+    </header>
+
+    <div class="card banner" id="banner" hidden>
+      <strong style="color:var(--amber);">Demo / Overview mode.</strong>
+      The local engine isn't reachable at <code>http://127.0.0.1:8765</code>. Run <code>start_jobris.bat</code>
+      (or <code>python main.py --ui</code>) on your machine and this page connects automatically. Sample data is shown below.
+    </div>
+
+    <section class="grid stats">
+      <div class="card stat"><div class="v" id="s-today">0</div><div class="l">Applied today / <span id="s-cap">25</span> cap</div></div>
+      <div class="card stat"><div class="v" id="s-total">0</div><div class="l">Total applied</div></div>
+      <div class="card stat"><div class="v" id="s-companies">0</div><div class="l">Companies reached</div></div>
+      <div class="card stat"><div class="v" id="s-dry">0</div><div class="l">Dry-run drafts</div></div>
+      <div class="card stat"><div class="v" id="s-manual">0</div><div class="l">Manual review</div></div>
+    </section>
+
+    <section class="grid main">
+      <div class="grid">
+        <div class="card">
+          <h2>Control · <span id="status" style="color:var(--text); text-transform:none; letter-spacing:0;">Idle</span></h2>
+          <div class="controls">
+            <div><label for="cap">Daily cap</label><input id="cap" type="number" min="1" max="50" value="25" /></div>
+            <div><label for="pages">Pages / search</label><input id="pages" type="number" min="1" max="10" value="2" /></div>
+            <button data-mode="login">Open Login</button>
+            <button data-mode="dry_run" class="primary">Dry Run</button>
+            <button data-mode="run">Live Apply</button>
+            <button id="stop" class="danger">Stop</button>
+          </div>
+          <div id="ctl-msg" class="sub" style="min-height:1.4em; margin-top:8px;"></div>
+        </div>
+        <div class="card">
+          <h2>Live activity</h2>
+          <pre class="log" id="log">No activity yet.</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button data-tab="drafts" class="on">Session drafts</button>
+          <button data-tab="applied">Applied</button>
+          <button data-tab="manual">Manual review</button>
+        </div>
+        <div class="list" id="list"></div>
+      </div>
+    </section>
+
+    <section class="grid feat">
+      <div class="card"><h3>Role-fit scoring</h3><p>Every role is scored against the resume before drafting, surfacing matched requirements and honest gaps.</p></div>
+      <div class="card"><h3>Grounding guardrail</h3><p>Drafts with metrics or links not present in the resume are rejected and regenerated — no invented claims.</p></div>
+      <div class="card"><h3>Deterministic logistics</h3><p>Work authorization, relocation, links, compensation and notice questions are answered straight from the profile.</p></div>
+      <div class="card"><h3>Safe submission</h3><p>Daily and per-company caps, external ATS detection, and live submit verification with a manual review queue.</p></div>
+    </section>
+
+    <footer>Jobris v1.1 · The hosted page never stores API keys; all LLM config stays on your local engine.</footer>
+  </div>
+
+  <script>
+    const API = 'http://127.0.0.1:8765';
+    let live = false, tab = 'drafts', state = null;
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const DEMO = {
+      running: false, status_label: 'Demo', daily_cap: 25,
+      llm: { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
+      stats: { applied_today: 7, applied_total: 42, companies_applied: 31, dry_run_total: 18, manual_review_total: 5 },
+      logs: [
+        '[09:12:04] Scanning wellfound.com/jobs · AI/ML Engineer · page 1',
+        '[09:12:19] Fit 78/100 (strong) for ML Engineer @ Acme AI · matched: Python, LangChain, RAG, evaluation · gaps: Kubernetes',
+        '[09:12:27] Cover note drafted (612 chars) · grounding check passed',
+        '[09:12:41] Submission verified for ML Engineer @ Acme AI',
+      ],
+      session_drafts: [{
+        company_name: 'Acme AI', role_title: 'ML Engineer', model_used: 'gemini-3.5-flash-lite', submit_ready: true,
+        cover_note: 'Hi Acme AI team, your focus on evaluating RAG pipelines maps directly to the LLM evaluation and hallucination work I did with LangGraph-based agents. I can walk you through how I built those evaluation loops end to end.',
+        screening_answers: { 'Are you authorized to work in India?': 'Yes, I am authorized to work in India without sponsorship.' },
+      }],
+      applied_jobs: [{ role: 'Applied Scientist', company: 'Northwind Labs', status: 'applied', job_url: 'https://wellfound.com/jobs', applied_at: 'today' }],
+      manual_review: [{ role: 'AI Engineer', company: 'Globex', category: 'external_ats', reason: 'Application redirects to external ATS', job_url: 'https://wellfound.com/jobs', logged_at: 'today' }],
+    };
+
+    async function call(path, body) {
+      const res = await fetch(API + path, body === undefined ? {} : {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      return res.json();
+    }
+
+    function setConn(ok) {
+      live = ok;
+      $('dot').className = 'dot ' + (ok ? 'live' : 'off');
+      $('conn').textContent = ok ? 'Local engine connected' : 'Offline · demo mode';
+      $('banner').hidden = ok;
+      document.querySelectorAll('[data-mode], #stop').forEach((b) => (b.disabled = !ok));
+    }
+
+    function renderList() {
+      if (!state) return;
+      let html = '';
+      if (tab === 'drafts') {
+        html = (state.session_drafts || []).map((d) => `
+          <div class="item">
+            <div class="row"><div class="t">${esc(d.role_title)} · ${esc(d.company_name)}</div>
+              <span class="badge ${d.submit_ready ? 'applied' : 'blocked'}">${d.submit_ready ? 'ready' : esc(d.blocking_reason || 'blocked')}</span></div>
+            <div class="m">${esc(d.model_used)}</div>
+            ${d.cover_note ? `<div class="b">${esc(d.cover_note)}</div>` : ''}
+            ${Object.entries(d.screening_answers || {}).map(([q, a]) => `<div class="b"><strong>Q:</strong> ${esc(q)}<br>${esc(a)}</div>`).join('')}
+          </div>`).join('');
+      } else if (tab === 'applied') {
+        html = (state.applied_jobs || []).map((j) => `
+          <div class="item">
+            <div class="row"><div class="t">${esc(j.role)} · ${esc(j.company)}</div><span class="badge ${esc(j.status)}">${esc(j.status)}</span></div>
+            <div class="m"><a href="${esc(j.job_url)}" target="_blank" rel="noreferrer">${esc(j.job_url)}</a> · ${esc(j.applied_at)}</div>
+            ${j.pitch_used ? `<div class="b">${esc(j.pitch_used)}</div>` : ''}
+          </div>`).join('');
+      } else {
+        html = (state.manual_review || []).map((m) => `
+          <div class="item">
+            <div class="row"><div class="t">${esc(m.role)} · ${esc(m.company)}</div>
+              <div style="display:flex; gap:6px; align-items:center;"><span class="badge blocked">${esc(m.category || 'other')}</span>
+              ${live ? `<button data-retry="${esc(m.job_url)}" style="padding:4px 10px;">Re-queue</button>` : ''}</div></div>
+            <div class="m"><a href="${esc(m.job_url)}" target="_blank" rel="noreferrer">${esc(m.job_url)}</a> · ${esc(m.logged_at)}</div>
+            <div class="b" style="color:var(--amber);">${esc(m.reason)}</div>
+          </div>`).join('');
+      }
+      $('list').innerHTML = html || '<p class="sub">Nothing here yet.</p>';
+    }
+
+    function render(s) {
+      state = s;
+      const st = s.stats || {};
+      $('s-today').textContent = st.applied_today ?? 0;
+      $('s-cap').textContent = s.daily_cap ?? 25;
+      $('s-total').textContent = st.applied_total ?? 0;
+      $('s-companies').textContent = st.companies_applied ?? 0;
+      $('s-dry').textContent = st.dry_run_total ?? 0;
+      $('s-manual').textContent = st.manual_review_total ?? 0;
+      $('status').textContent = s.status_label || 'Idle';
+      $('llm-pill').textContent = `LLM: ${s.llm?.provider || '—'} / ${s.llm?.model || '—'}`;
+      const log = $('log');
+      const nearBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+      log.textContent = (s.logs || []).join('\n') || 'No activity yet.';
+      if (nearBottom) log.scrollTop = log.scrollHeight;
+      renderList();
+    }
+
+    async function refresh() {
+      try {
+        const s = await call('/api/state');
+        if (!live) setConn(true);
+        render(s);
+      } catch {
+        if (live || state === null) { setConn(false); render(DEMO); }
+      }
+    }
+
+    document.querySelectorAll('[data-mode]').forEach((btn) => btn.addEventListener('click', async () => {
+      const mode = btn.dataset.mode;
+      if (mode === 'run' && !confirm('Start LIVE apply? Applications will actually be submitted.')) return;
+      const r = await call('/api/start', { mode, daily_cap: Number($('cap').value) || 25, max_pages: Number($('pages').value) || 2 });
+      $('ctl-msg').textContent = r.ok ? r.message : r.error;
+      refresh();
+    }));
+    $('stop').addEventListener('click', async () => { await call('/api/stop', {}); refresh(); });
+    document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+      tab = b.dataset.tab;
+      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
+      renderList();
+    }));
+    $('list').addEventListener('click', async (e) => {
+      const url = e.target?.dataset?.retry;
+      if (!url) return;
+      await call('/api/manual-review/delete', { job_url: url });
+      refresh();
+    });
+
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>
