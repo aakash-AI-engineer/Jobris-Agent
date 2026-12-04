@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jobris · Agent Ambo for Wellfound</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #121826;
+      --panel-2: #192234;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #93a4be;
+      --accent: #6366f1;
+      --accent-hover: #7c7ff5;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #22d3ee);
+      display: grid; place-items: center; font-weight: 800; color: #08101f;
+    }
+    .brand h1 { margin: 0; font-size: 1.15rem; }
+    .brand p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+    .status-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.running { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.stopping { background: var(--amber); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .metric .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric .val { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; display: flex; align-items: center; justify-content: space-between; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
+    input[type="text"], input[type="password"], input[type="number"], select {
+      width: 100%;
+      padding: 9px 11px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; margin: 8px 0; color: var(--text); }
+    .check-row input { width: auto; }
+    .hint {
+      font-size: 0.78rem; color: var(--muted); background: rgba(99,102,241,0.08);
+      border: 1px solid rgba(99,102,241,0.25); border-radius: 8px; padding: 9px 10px; margin-bottom: 12px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 9px 14px;
+      font-size: 0.85rem; font-weight: 600; transition: 0.15s ease;
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    }
+    button:hover:not(:disabled) { background: #222d44; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-green { background: #059669; border-color: #059669; color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #10b981; }
+    .btn-red { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+    .btn-red:hover:not(:disabled) { background: #dc2626; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); }
+    .tab-btn.active { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .log-box {
+      background: #080c14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; height: 240px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem; color: #cbd5e1; white-space: pre-wrap;
+    }
+    .item-card {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; margin-bottom: 10px;
+    }
+    .item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .item-title { font-weight: 700; font-size: 0.94rem; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    }
+    .badge-applied { background: rgba(16,185,129,0.18); color: #34d399; }
+    .badge-dry_run { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .badge-blocked { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .pitch-pre {
+      margin: 8px 0 0; padding: 10px; border-radius: 8px;
+      background: #0b101b; border: 1px solid var(--border);
+      font-size: 0.84rem; white-space: pre-wrap; color: #dbeafe;
+    }
+    .qa-pair { margin-top: 8px; font-size: 0.82rem; }
+    .qa-pair strong { color: var(--amber); }
+    .msg-status { font-size: 0.82rem; margin-top: 8px; min-height: 20px; }
+    .ok { color: #34d399; }
+    .err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div id="mode-banner" style="padding:10px 16px; text-align:center; font-size:0.85rem; background:#1e293b; color:#fbbf24; border-bottom:1px solid rgba(255,255,255,0.08);">
+    Connecting to local Jobris engine at http://127.0.0.1:8765…
+  </div>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">JA</div>
+        <div>
+          <h1>Jobris · Agent Ambo</h1>
+          <p id="candidate-line">Aakash Karthikairaja · Wellfound AI/ML Auto-Apply</p>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span class="pill"><span id="status-dot" class="dot"></span><span id="status-text">Idle</span></span>
+        <span class="pill">Active LLM: <strong id="active-llm">—</strong></span>
+        <button id="btn-stop" class="btn-red btn-sm" onclick="stopAgent()" disabled>Stop Agent</button>
+      </div>
+    </header>
+
+    <section class="metrics">
+      <div class="metric"><div class="label">Applied Today</div><div class="val" id="m-today">0 / 25</div></div>
+      <div class="metric"><div class="label">Total Applied</div><div class="val" id="m-total">0</div></div>
+      <div class="metric"><div class="label">Companies</div><div class="val" id="m-companies">0</div></div>
+      <div class="metric"><div class="label">Dry-Run Drafts</div><div class="val" id="m-dry">0</div></div>
+      <div class="metric"><div class="label">Manual Review</div><div class="val" id="m-manual">0</div></div>
+    </section>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>LLM Provider &amp; API Key</h2>
+          <div class="hint">
+            <strong>Using Google AI Pro?</strong> Sign in to <a href="https://aistudio.google.com" target="_blank" rel="noreferrer">Google AI Studio</a> with your Pro Google account, claim free API credits / create a Gemini API key, and paste it below (defaults to <code>gemini-3.5-flash-lite</code>).
+          </div>
+          <div class="field">
+            <label for="llm-provider">Provider</label>
+            <select id="llm-provider" onchange="onProviderChange()">
+              <option value="gemini">Google Gemini 3.x / 4.x (AI Studio)</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="ollama">Local Ollama (CPU)</option>
+            </select>
+          </div>
+          <div class="field" id="gemini-preset-group">
+            <label for="gemini-model-select">Gemini Model Preset</label>
+            <select id="gemini-model-select" onchange="onGeminiPresetChange()">
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Default · Minimal Reasoning)</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash (Low Reasoning)</option>
+              <option value="gemini-4-hydrogen">gemini-4-hydrogen (Low Reasoning)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="llm-model">Model</label>
+            <input id="llm-model" type="text" placeholder="gemini-3.5-flash-lite" />
+          </div>
+          <div class="field" id="api-key-group">
+            <label for="llm-key">API Key <span id="key-saved-badge" style="color:#34d399;"></span></label>
+            <input id="llm-key" type="password" placeholder="Paste GEMINI_API_KEY or OPENROUTER_API_KEY" />
+          </div>
+          <div class="btn-row">
+            <button onclick="saveLLMConfig()">Save Config (.env)</button>
+            <button class="btn-primary" onclick="testLLM()">Test Connection</button>
+          </div>
+          <div id="llm-test-status" class="msg-status"></div>
+        </div>
+
+        <div class="card">
+          <h2>Wellfound Automation Controls</h2>
+          <div class="field">
+            <label for="search-url">Target Search Page</label>
+            <select id="search-url" onchange="syncCustomUrl()">
+              <option value="https://wellfound.com/jobs">Wellfound Feed (wellfound.com/jobs)</option>
+              <option value="https://wellfound.com/role/l/machine-learning-engineer/india">ML Engineer · India</option>
+              <option value="https://wellfound.com/role/l/artificial-intelligence-engineer/india">AI Engineer · India</option>
+              <option value="https://wellfound.com/role/l/data-scientist/india">Data Scientist · India</option>
+              <option value="__custom__">Custom URL...</option>
+            </select>
+          </div>
+          <div class="field" id="custom-url-wrap" style="display:none;">
+            <label for="custom-url">Custom Wellfound URL</label>
+            <input id="custom-url" type="text" placeholder="https://wellfound.com/jobs?..." />
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="daily-cap">Daily Cap</label>
+              <input id="daily-cap" type="number" min="1" max="100" value="25" />
+            </div>
+            <div class="field">
+              <label for="max-pages">Max Pages</label>
+              <input id="max-pages" type="number" min="1" max="10" value="2" />
+            </div>
+          </div>
+          <label class="check-row"><input id="chk-filter" type="checkbox" checked /> AI/ML/GenAI keyword filter only</label>
+          <label class="check-row"><input id="chk-fallback" type="checkbox" /> Allow static resume fallback if LLM unavailable</label>
+          <div class="btn-row">
+            <button onclick="startAgent('login')">1. Open Login</button>
+            <button class="btn-primary" onclick="startAgent('dry_run')">2. Run Dry-Run</button>
+            <button class="btn-green" onclick="startAgent('run')">3. Run Live Apply</button>
+          </div>
+          <div id="run-status" class="msg-status"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('live', this)">Live Activity &amp; Drafts</button>
+            <button class="tab-btn" onclick="switchTab('applied', this)">Applied / Drafts DB</button>
+            <button class="tab-btn" onclick="switchTab('manual', this)">Manual Review</button>
+            <button class="tab-btn" onclick="switchTab('resume', this)">Resume Modules</button>
+          </div>
+
+          <div id="tab-live" class="tab-pane active">
+            <div id="live-log" class="log-box">Ready. Click "Test Connection", then "Run Dry-Run" to preview cover notes.</div>
+            <h2 style="margin-top:16px;">Latest Session Drafts</h2>
+            <div id="session-drafts"></div>
+          </div>
+
+          <div id="tab-applied" class="tab-pane">
+            <div id="applied-list"></div>
+          </div>
+
+          <div id="tab-manual" class="tab-pane">
+            <div id="manual-list"></div>
+          </div>
+
+          <div id="tab-resume" class="tab-pane">
+            <div id="resume-box"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+      ? '' : 'http://127.0.0.1:8765';
+    let demoMode = false;
+    const DEMO_STATE = {
+      running: false, stopping: false, status_label: 'Demo / Overview Mode', daily_cap: 25,
+      llm: { provider: 'gemini', model: 'gemini-3.5-flash-lite', has_gemini_key: false, has_openrouter_key: false },
+      stats: { applied_today: 3, applied_total: 18, companies_applied: 14, dry_run_total: 9, manual_review_total: 2 },
+      logs: [
+        '[09:00:01] Demo mode: the local engine is not running.',
+        '[09:00:01] Start it with start_jobris.bat (or python main.py --ui) and reload this page to connect live.'
+      ],
+      session_drafts: [{
+        job_url: 'https://wellfound.com/jobs', company_name: 'Example AI Co.', role_title: 'Machine Learning Engineer',
+        hiring_contact_name: 'Alex', submit_ready: true, blocking_reason: '',
+        cover_note: 'Hi Alex — sample grounded cover note generated from tagged experience modules. (Demo data)',
+        screening_answers: { 'Why are you interested in this role?': 'Sample screening answer. (Demo data)' }
+      }],
+      applied_jobs: [{
+        role: 'AI Engineer', company: 'Sample Startup', job_url: 'https://wellfound.com/jobs',
+        applied_at: '2026-01-01 10:00', status: 'dry_run', pitch_used: 'Sample pitch. (Demo data)', screening_answers: {}
+      }],
+      manual_review_summary: { external_ats: 1, location_blocked: 1 },
+      manual_review: [
+        { role: 'Data Scientist', company: 'Demo Labs', job_url: 'https://wellfound.com/jobs', logged_at: '2026-01-01 10:05', category: 'external_ats', reason: 'Application redirects to an external ATS. (Demo data)' },
+        { role: 'LLM Engineer', company: 'Placeholder Inc.', job_url: 'https://wellfound.com/jobs', logged_at: '2026-01-01 10:07', category: 'location_blocked', reason: 'Role restricted to another region. (Demo data)' }
+      ],
+      profile: { name: 'Candidate', email: 'hidden in demo', summary: 'Candidate profile loads from your local engine when connected.', portfolio_url: '#', github_url: '#', linkedin_url: '#' },
+      modules: [{ role: 'Experience Module', organization: 'Example Org', duration: '—', domain_tags: ['llm', 'ml'], summary: 'Tagged experience modules appear here when connected to the local engine.' }]
+    };
+    function setBanner(live) {
+      const b = document.getElementById('mode-banner');
+      if (!b) return;
+      if (live) {
+        b.textContent = 'Live · connected to local Jobris engine';
+        b.style.color = '#34d399';
+      } else {
+        b.textContent = 'Demo / Overview Mode · local engine not reachable at http://127.0.0.1:8765 — run start_jobris.bat and reload to connect.';
+        b.style.color = '#fbbf24';
+      }
+    }
+    const _realFetch = window.fetch.bind(window);
+    window.fetch = async (url, opts) => {
+      if (typeof url === 'string' && url.startsWith(API_BASE + '/api')) {
+        const path = url.slice(API_BASE.length);
+        if (!demoMode) {
+          try {
+            const res = await _realFetch(url, opts);
+            setBanner(true);
+            return res;
+          } catch (e) {
+            if (path !== '/api/state') throw e;
+            demoMode = true;
+            setBanner(false);
+          }
+        }
+        const body = path === '/api/state'
+          ? DEMO_STATE
+          : { ok: false, error: 'Demo mode: start the local engine to use this action.', message: 'Demo mode: start the local engine to use this action.' };
+        return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+      }
+      return _realFetch(url, opts);
+    };
+
+    const DEFAULT_MODELS = {
+      gemini: 'gemini-3.5-flash-lite',
+      openrouter: 'anthropic/claude-3.5-haiku',
+      ollama: 'llama3:8b'
+    };
+    const GEMINI_PRESETS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+    let activeTab = 'live';
+    let configInitialized = false;
+    let providerKeyStatus = { gemini: false, openrouter: false, ollama: true };
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function switchTab(id, btn) {
+      activeTab = id;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + id).classList.add('active');
+    }
+
+    function updateKeyBadge() {
+      const p = document.getElementById('llm-provider').value;
+      const badge = document.getElementById('key-saved-badge');
+      if (p === 'ollama') {
+        badge.textContent = '';
+        return;
+      }
+      const hasKey = Boolean(providerKeyStatus[p]);
+      badge.textContent = hasKey ? '(key configured)' : '(no key set)';
+      badge.style.color = hasKey ? '#34d399' : '#fbbf24';
+    }
+
+    function onGeminiPresetChange() {
+      const sel = document.getElementById('gemini-model-select').value;
+      document.getElementById('llm-model').value = sel;
+    }
+
+    function onProviderChange() {
+      const p = document.getElementById('llm-provider').value;
+      const m = document.getElementById('llm-model');
+      if (!m.value || Object.values(DEFAULT_MODELS).includes(m.value) || GEMINI_PRESETS.includes(m.value)) {
+        m.value = DEFAULT_MODELS[p] || '';
+      }
+      document.getElementById('gemini-preset-group').style.display = (p === 'gemini') ? 'block' : 'none';
+      if (p === 'gemini' && GEMINI_PRESETS.includes(m.value)) {
+        document.getElementById('gemini-model-select').value = m.value;
+      }
+      document.getElementById('api-key-group').style.display = (p === 'ollama') ? 'none' : 'block';
+      updateKeyBadge();
+    }
+
+    function syncCustomUrl() {
+      const val = document.getElementById('search-url').value;
+      document.getElementById('custom-url-wrap').style.display = (val === '__custom__') ? 'block' : 'none';
+    }
+
+    async function saveLLMConfig() {
+      const provider = document.getElementById('llm-provider').value;
+      const model = document.getElementById('llm-model').value.trim();
+      const api_key = document.getElementById('llm-key').value.trim();
+      const statusEl = document.getElementById('llm-test-status');
+      statusEl.textContent = 'Saving configuration...';
+      statusEl.className = 'msg-status';
+      const res = await fetch(API_BASE + '/api/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ provider, model, api_key })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        statusEl.textContent = 'Saved to .env (' + data.provider + '/' + data.model + ')';
+        statusEl.className = 'msg-status ok';
+        document.getElementById('llm-key').value = '';
+        await refreshState();
+      } else {
+        statusEl.textContent = data.error || 'Failed to save config';
+        statusEl.className = 'msg-status err';
+      }
+    }
+
+    async function testLLM() {
+      const provider = document.getElementById('llm-provider').value;
+      const model = document.getElementById('llm-model').value.trim();
+      const api_key = document.getElementById('llm-key').value.trim();
+      const statusEl = document.getElementById('llm-test-status');
+      statusEl.textContent = 'Testing connection...';
+      statusEl.className = 'msg-status';
+      const res = await fetch(API_BASE + '/api/test-llm', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ provider, model, api_key })
+      });
+      const data = await res.json();
+      statusEl.textContent = data.message || (data.ok ? 'Connected' : 'Connection failed');
+      statusEl.className = 'msg-status ' + (data.ok ? 'ok' : 'err');
+    }
+
+    async function startAgent(mode) {
+      const sel = document.getElementById('search-url').value;
+      const url = sel === '__custom__' ? document.getElementById('custom-url').value.trim() : sel;
+      const payload = {
+        mode,
+        provider: document.getElementById('llm-provider').value,
+        model: document.getElementById('llm-model').value.trim(),
+        api_key: document.getElementById('llm-key').value.trim(),
+        search_urls: url ? [url] : [],
+        daily_cap: parseInt(document.getElementById('daily-cap').value || '25', 10),
+        max_pages: parseInt(document.getElementById('max-pages').value || '2', 10),
+        filter_relevant_only: document.getElementById('chk-filter').checked,
+        allow_fallback: document.getElementById('chk-fallback').checked,
+      };
+      const el = document.getElementById('run-status');
+      const res = await fetch(API_BASE + '/api/start', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      el.textContent = data.message || (data.ok ? 'Started' : data.error);
+      el.className = 'msg-status ' + (data.ok ? 'ok' : 'err');
+      await refreshState();
+    }
+
+    async function stopAgent() {
+      await fetch(API_BASE + '/api/stop', { method: 'POST' });
+      await refreshState();
+    }
+
+    async function retryManual(jobUrl) {
+      await fetch(API_BASE + '/api/manual-review/delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ job_url: jobUrl })
+      });
+      await refreshState();
+    }
+
+    async function clearManualCategory(category) {
+      await fetch(API_BASE + '/api/manual-review/clear-category', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ category })
+      });
+      await refreshState();
+    }
+
+    function renderDraftCard(d) {
+      const qaHtml = Object.entries(d.screening_answers || {}).map(([q, a]) =>
+        `<div class="qa-pair"><strong>Q:</strong> ${esc(q)}<div class="pitch-pre">${esc(a)}</div></div>`
+      ).join('');
+      const badge = d.submit_ready
+        ? '<span class="badge badge-applied">Submit Ready</span>'
+        : `<span class="badge badge-blocked">${esc(d.blocking_reason || 'Blocked')}</span>`;
+      return `
+        <div class="item-card">
+          <div class="item-head">
+            <div>
+              <div class="item-title">${esc(d.role_title)} · ${esc(d.company_name)}</div>
+              <div style="font-size:0.78rem; color:var(--muted);">
+                <a href="${esc(d.job_url)}" target="_blank" rel="noreferrer">${esc(d.job_url)}</a>
+                ${d.hiring_contact_name ? ' · Contact: ' + esc(d.hiring_contact_name) : ''}
+              </div>
+            </div>
+            ${badge}
+          </div>
+          ${d.cover_note ? `<div class="pitch-pre">${esc(d.cover_note)}</div>` : ''}
+          ${qaHtml}
+        </div>
+      `;
+    }
+
+    async function refreshState() {
+      try {
+        const res = await fetch(API_BASE + '/api/state');
+        const data = await res.json();
+
+        document.getElementById('m-today').textContent = `${data.stats.applied_today} / ${data.daily_cap}`;
+        document.getElementById('m-total').textContent = data.stats.applied_total;
+        document.getElementById('m-companies').textContent = data.stats.companies_applied;
+        document.getElementById('m-dry').textContent = data.stats.dry_run_total;
+        document.getElementById('m-manual').textContent = data.stats.manual_review_total;
+
+        const running = data.running;
+        document.getElementById('status-text').textContent = data.status_label;
+        const dot = document.getElementById('status-dot');
+        dot.className = 'dot' + (running ? (data.stopping ? ' stopping' : ' running') : '');
+        document.getElementById('btn-stop').disabled = !running;
+        document.getElementById('active-llm').textContent = `${data.llm.provider} / ${data.llm.model}`;
+
+        providerKeyStatus = {
+          gemini: Boolean(data.llm.has_gemini_key),
+          openrouter: Boolean(data.llm.has_openrouter_key),
+          ollama: true
+        };
+        if (!configInitialized) {
+          document.getElementById('llm-provider').value = data.llm.provider;
+          document.getElementById('llm-model').value = data.llm.model;
+          onProviderChange();
+          configInitialized = true;
+        } else {
+          updateKeyBadge();
+        }
+
+        const logBox = document.getElementById('live-log');
+        const wasNearBottom = logBox.scrollTop + logBox.clientHeight >= logBox.scrollHeight - 40;
+        logBox.textContent = (data.logs && data.logs.length) ? data.logs.join('\n') : 'No activity yet.';
+        if (wasNearBottom) logBox.scrollTop = logBox.scrollHeight;
+
+        const draftsEl = document.getElementById('session-drafts');
+        draftsEl.innerHTML = (data.session_drafts && data.session_drafts.length)
+          ? data.session_drafts.map(renderDraftCard).join('')
+          : '<p style="color:var(--muted); font-size:0.85rem;">No drafts captured in this session yet.</p>';
+
+        const appliedEl = document.getElementById('applied-list');
+        appliedEl.innerHTML = (data.applied_jobs && data.applied_jobs.length)
+          ? data.applied_jobs.map(item => {
+              const qa = Object.entries(item.screening_answers || {}).map(([q, a]) =>
+                `<div class="qa-pair"><strong>Q:</strong> ${esc(q)}<div class="pitch-pre">${esc(a)}</div></div>`
+              ).join('');
+              const cls = item.status === 'applied' ? 'badge-applied' : 'badge-dry_run';
+              return `
+                <div class="item-card">
+                  <div class="item-head">
+                    <div>
+                      <div class="item-title">${esc(item.role)} · ${esc(item.company)}</div>
+                      <div style="font-size:0.78rem; color:var(--muted);">
+                        <a href="${esc(item.job_url)}" target="_blank" rel="noreferrer">${esc(item.job_url)}</a> · ${esc(item.applied_at)}
+                      </div>
+                    </div>
+                    <span class="badge ${cls}">${esc(item.status)}</span>
+                  </div>
+                  ${item.pitch_used ? `<div class="pitch-pre">${esc(item.pitch_used)}</div>` : ''}
+                  ${qa}
+                </div>`;
+            }).join('')
+          : '<p style="color:var(--muted); font-size:0.85rem;">No applied or dry-run jobs recorded yet.</p>';
+
+        const manualEl = document.getElementById('manual-list');
+        const summary = data.manual_review_summary || {};
+        const summaryEntries = Object.entries(summary);
+        const summaryBar = summaryEntries.length
+          ? `<div class="item-card" style="margin-bottom:12px;">
+               <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">Grouped by Reason (click to selectively re-queue):</div>
+               <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                 ${summaryEntries.map(([cat, cnt]) =>
+                   `<button class="btn-sm" onclick="clearManualCategory('${esc(cat)}')">Re-queue ${esc(cat)} (${cnt})</button>`
+                 ).join('')}
+               </div>
+             </div>`
+          : '';
+        manualEl.innerHTML = (data.manual_review && data.manual_review.length)
+          ? summaryBar + data.manual_review.map(item => `
+              <div class="item-card">
+                <div class="item-head">
+                  <div>
+                    <div class="item-title">${esc(item.role)} · ${esc(item.company)}</div>
+                    <div style="font-size:0.78rem; color:var(--muted);">
+                      <a href="${esc(item.job_url)}" target="_blank" rel="noreferrer">${esc(item.job_url)}</a> · ${esc(item.logged_at)}
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span class="badge badge-blocked">${esc(item.category || 'other')}</span>
+                    <button class="btn-sm" onclick="retryManual('${esc(item.job_url)}')">Re-queue</button>
+                  </div>
+                </div>
+                <div style="margin-top:8px; font-size:0.83rem; color:#fbbf24;">Reason: ${esc(item.reason)}</div>
+              </div>`).join('')
+          : '<p style="color:var(--muted); font-size:0.85rem;">Manual review queue is empty.</p>';
+
+        const resEl = document.getElementById('resume-box');
+        if (!resEl.innerHTML) {
+          resEl.innerHTML = `
+            <div class="item-card">
+              <div class="item-title">${esc(data.profile.name)} · ${esc(data.profile.email)}</div>
+              <p style="font-size:0.84rem; color:var(--muted); margin:6px 0;">${esc(data.profile.summary)}</p>
+              <div style="font-size:0.8rem;">
+                <a href="${esc(data.profile.portfolio_url)}" target="_blank" rel="noreferrer">Portfolio</a> ·
+                <a href="${esc(data.profile.github_url)}" target="_blank" rel="noreferrer">GitHub</a> ·
+                <a href="${esc(data.profile.linkedin_url)}" target="_blank" rel="noreferrer">LinkedIn</a>
+              </div>
+            </div>
+          ` + data.modules.map(m => `
+            <div class="item-card">
+              <div class="item-title">${esc(m.role)} · ${esc(m.organization)} <span style="color:var(--muted); font-weight:400;">(${esc(m.duration)})</span></div>
+              <div style="font-size:0.76rem; color:var(--blue); margin:4px 0;">Tags: ${esc((m.domain_tags || []).join(', '))}</div>
+              <div style="font-size:0.83rem; color:var(--text);">${esc(m.summary)}</div>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    refreshState();
+    setInterval(refreshState, 1500);
+  </script>
+</body>
+</html>
