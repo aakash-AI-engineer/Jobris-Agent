@@ -492,9 +492,13 @@ LOCATION_PREFERENCES: list[str] = [
 # Start on the logged-in Wellfound search feed (SlideIn modal flow) plus AI/ML filtered pages
 WELLFOUND_SEARCH_URLS: list[str] = [
     "https://wellfound.com/jobs",
-    "https://wellfound.com/role/l/machine-learning-engineer/india",
     "https://wellfound.com/role/l/artificial-intelligence-engineer/india",
+    "https://wellfound.com/role/l/machine-learning-engineer/india",
     "https://wellfound.com/role/l/data-scientist/india",
+    "https://wellfound.com/role/l/python-developer/india",
+    "https://wellfound.com/role/l/software-engineer/bengaluru",
+    "https://wellfound.com/role/l/backend-engineer/bengaluru",
+    "https://wellfound.com/role/l/full-stack-engineer/bengaluru",
 ]
 
 # External ATS domains that trigger manual_review logging instead of auto-apply
@@ -519,11 +523,11 @@ EXTERNAL_ATS_DOMAINS: tuple[str, ...] = (
     "successfactors.com",
 )
 
-DAILY_APPLICATION_CAP: int = 25
+DAILY_APPLICATION_CAP: int = 50
 MAX_APPLICATIONS_PER_COMPANY: int = 2
 DEFAULT_NOTE_MAX_CHARS: int = 750
-DELAY_MIN_SECONDS: float = 4.0
-DELAY_MAX_SECONDS: float = 9.0
+DELAY_MIN_SECONDS: float = 2.5
+DELAY_MAX_SECONDS: float = 5.5
 
 PLAYWRIGHT_PROFILE_DIR: Path = BASE_DIR / "playwright_profile"
 DB_PATH: Path = BASE_DIR / "applications.db"

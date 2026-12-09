@@ -28,596 +28,1006 @@ from wellfound_agent import DryRunDraft, WellfoundAgent
 
 
 HTML_TEMPLATE = """<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="emerald">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Jobris · Agent Ambo for Wellfound</title>
+  <title>Jobris · Agentic Auto-Apply Command Center</title>
   <style>
     :root {
-      --bg: #0b0f19;
-      --panel: #121826;
-      --panel-2: #192234;
-      --border: #263248;
-      --text: #e6edf7;
-      --muted: #93a4be;
-      --accent: #6366f1;
-      --accent-hover: #7c7ff5;
-      --green: #10b981;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --bg: #080c0b;
+      --rail: #0b100f;
+      --surface: #111615;
+      --surface-2: #161d1b;
+      --surface-3: #1c2522;
+      --border: #222c29;
+      --border-hi: #2e3d38;
+      --text: #f3f7f5;
+      --text-soft: #9ca8a3;
+      --muted: #6e7b76;
+      --accent: #00d27a;
+      --accent-2: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.22);
+      --accent-soft: rgba(16, 185, 129, 0.12);
+      --amber: #f5b942;
+      --amber-glow: rgba(245, 185, 66, 0.16);
+      --rose: #ff5d6c;
+      --rose-glow: rgba(255, 93, 108, 0.18);
       --blue: #38bdf8;
     }
+    html[data-theme="sapphire"] {
+      --bg: #070b14;
+      --rail: #0a101d;
+      --surface: #0f172a;
+      --surface-2: #152038;
+      --surface-3: #1b2946;
+      --border: #1e2d4a;
+      --border-hi: #2d426b;
+      --accent: #38bdf8;
+      --accent-2: #0ea5e9;
+      --accent-glow: rgba(56, 189, 248, 0.22);
+      --accent-soft: rgba(56, 189, 248, 0.12);
+    }
+    html[data-theme="amethyst"] {
+      --bg: #0b0812;
+      --rail: #100b1b;
+      --surface: #151022;
+      --surface-2: #1c152e;
+      --surface-3: #251c3d;
+      --border: #2a2042;
+      --border-hi: #3b2d5c;
+      --accent: #c084fc;
+      --accent-2: #a855f7;
+      --accent-glow: rgba(192, 132, 252, 0.22);
+      --accent-soft: rgba(192, 132, 252, 0.12);
+    }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
-    }
-    a { color: var(--blue); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .wrap { max-width: 1320px; margin: 0 auto; padding: 20px; }
-    header {
+      line-height: 1.45;
+      min-height: 100vh;
       display: flex;
-      flex-wrap: wrap;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Left Slim Icon Rail (matching reference) */
+    .left-rail {
+      width: 58px;
+      background: var(--rail);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      gap: 14px;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 60;
+    }
+    .rail-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      display: grid; place-items: center;
+      color: var(--accent); font-weight: 900; font-size: 18px;
+      background: var(--accent-soft); border: 1px solid var(--accent-glow);
+      margin-bottom: 6px;
+    }
+    .rail-btn {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: grid; place-items: center; cursor: pointer;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-soft); font-size: 16px; transition: all .15s ease;
+    }
+    .rail-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .rail-btn.primary {
+      background: var(--accent); color: #041c12; font-weight: 800;
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+    .rail-btn.active {
+      background: var(--accent-soft); color: var(--accent); border-color: var(--accent-glow);
+    }
+
+    .main-shell {
+      flex: 1;
+      margin-left: 58px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      padding: 14px 32px;
+      display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
+      gap: 16px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .logo {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg, #6366f1, #22d3ee);
-      display: grid; place-items: center; font-weight: 800; color: #08101f;
+    .brand-word {
+      display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem;
     }
-    .brand h1 { margin: 0; font-size: 1.15rem; }
-    .brand p { margin: 0; font-size: 0.85rem; color: var(--muted); }
-    .status-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
-      background: var(--panel-2); border: 1px solid var(--border);
+    .brand-check {
+      width: 24px; height: 24px; border-radius: 7px;
+      background: var(--accent-soft); color: var(--accent);
+      display: grid; place-items: center; font-weight: 900; font-size: 13px;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-    .dot.running { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .dot.stopping { background: var(--amber); }
+    .top-pill-cluster {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 4px 8px; border-radius: 999px;
+    }
+    .icon-chip {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: grid; place-items: center; border: none; background: transparent;
+      color: var(--text-soft); cursor: pointer; font-size: 14px;
+    }
+    .icon-chip:hover, .icon-chip.active { background: var(--surface-3); color: var(--accent); }
+    .top-right { display: flex; align-items: center; gap: 10px; }
+    .theme-select {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-soft);
+      border-radius: 999px; padding: 6px 12px; font-size: 0.78rem; cursor: pointer;
+    }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, #f472b6, #ec4899);
+      color: #fff; font-weight: 800; font-size: 0.8rem;
+      display: grid; place-items: center; letter-spacing: 0.03em;
+    }
 
-    .metrics {
+    /* Centered Navigation Pills (matching Overview / Applied / Manual / Brain / Settings) */
+    .nav-tabs-wrap {
+      display: flex; justify-content: center; padding: 4px 20px 18px;
+    }
+    .nav-tabs {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 5px; border-radius: 14px;
+    }
+    .nav-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-radius: 10px; border: none; background: transparent;
+      color: var(--text-soft); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: all .15s ease;
+    }
+    .nav-tab:hover { color: var(--text); background: var(--surface-2); }
+    .nav-tab.active {
+      background: var(--surface-3); color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-hi);
+    }
+    .tab-badge {
+      padding: 1px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+      background: var(--accent); color: #041d12;
+    }
+    .tab-badge.amber { background: var(--amber); color: #1f1402; }
+    .tab-badge.purple { background: #a855f7; color: #fff; }
+
+    /* Main Content Container */
+    .container {
+      width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 24px 48px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn .18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    /* Hero Bento Card */
+    .hero-card {
+      position: relative; overflow: hidden;
+      background:
+        radial-gradient(540px circle at 92% 4%, var(--accent-glow), transparent 64%),
+        var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 30px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 28px;
+      margin-bottom: 18px;
     }
-    .metric {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-    }
-    .metric .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .metric .val { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+    @media (max-width: 860px) { .hero-card { grid-template-columns: 1fr; } }
 
-    .grid {
-      display: grid;
-      grid-template-columns: 390px 1fr;
-      gap: 18px;
-      align-items: start;
+    .eyebrow {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px;
     }
-    @media (max-width: 960px) {
-      .grid { grid-template-columns: 1fr; }
+    .hero-role {
+      font-size: 2.05rem; font-weight: 800; letter-spacing: -0.025em;
+      margin: 0; line-height: 1.15;
+    }
+    .hero-loc {
+      font-size: 1.25rem; color: var(--muted); font-weight: 600; margin-top: 2px; margin-bottom: 18px;
+    }
+    .live-status-row {
+      display: flex; align-items: center; gap: 9px; font-size: 0.88rem; font-weight: 600;
+    }
+    .pulse-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .pulse-dot.idle { background: var(--muted); box-shadow: none; }
+    .pulse-dot.running { animation: pulse 1.4s infinite; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+    .hero-sub { font-size: 0.82rem; color: var(--text-soft); margin: 4px 0 10px; }
+    .hero-meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 18px; }
+    .hero-meta strong { color: var(--text); }
+
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn-emerald {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #032114; font-weight: 800; font-size: 0.86rem;
+      border: none; border-radius: 999px; padding: 11px 22px; cursor: pointer;
+      box-shadow: 0 6px 24px var(--accent-glow); transition: transform .12s ease, opacity .15s;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-emerald:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-emerald:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.83rem;
+      border: 1px solid var(--border-hi); border-radius: 999px; padding: 10px 18px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-3); }
+    .btn-danger-pill {
+      background: rgba(255, 93, 108, 0.14); color: var(--rose); font-weight: 700; font-size: 0.83rem;
+      border: 1px solid rgba(255, 93, 108, 0.35); border-radius: 999px; padding: 10px 18px; cursor: pointer;
+    }
+    .btn-danger-pill:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Hero Right Column: Giant Stat + 7-day Capsule Bar Chart */
+    .hero-right { display: flex; flex-direction: column; justify-content: space-between; }
+    .giant-num {
+      font-size: 4.1rem; font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; margin: 0;
+    }
+    .giant-label { font-size: 1rem; font-weight: 700; margin-top: 6px; }
+    .giant-sub { font-size: 0.8rem; color: var(--text-soft); margin-top: 3px; }
+    .giant-sub strong { color: var(--text); }
+
+    .capsule-chart {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px;
+      align-items: end; margin-top: 22px; padding-top: 8px;
+    }
+    .cap-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .cap-val { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+    .cap-val.today { color: var(--accent); font-weight: 800; }
+    .cap-track {
+      width: 24px; height: 74px; display: flex; align-items: flex-end; justify-content: center;
+    }
+    .cap-bar {
+      width: 22px; border-radius: 5px; background: #2c3533;
+      min-height: 4px; transition: height .3s ease;
+    }
+    .cap-bar.today {
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+    .cap-day { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+    .cap-day.today { color: var(--text); font-weight: 800; }
+    .week-summary { font-size: 0.74rem; color: var(--muted); margin-top: 10px; }
+    .week-summary strong { color: var(--text); }
+
+    /* Progress Strip Card */
+    .progress-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px; margin-bottom: 18px;
+    }
+    .progress-head {
+      display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .progress-head h3 { margin: 0; font-size: 0.94rem; font-weight: 700; }
+    .progress-head span { font-size: 0.78rem; color: var(--muted); }
+    .stage-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+    }
+    @media (max-width: 780px) { .stage-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stage-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; cursor: pointer;
+      position: relative; overflow: hidden; transition: border-color .15s;
+    }
+    .stage-box:hover { border-color: var(--border-hi); }
+    .stage-box.lit {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.08), var(--surface-2));
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .stage-num { font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
+    .stage-lbl { font-size: 0.74rem; color: var(--text-soft); margin-top: 4px; }
+    .stage-line {
+      height: 2px; background: var(--border); margin-top: 12px; border-radius: 2px;
+    }
+    .stage-box.lit .stage-line { background: var(--accent); }
+
+    /* Bottom Action Bento Cards (Amber TO DO + Rose RELEARNING BRAIN) */
+    .bottom-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px;
+    }
+    @media (max-width: 820px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+    .action-card {
+      border-radius: 16px; padding: 22px 24px;
+      border: 1px solid var(--border); position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .action-card.amber {
+      background: radial-gradient(420px circle at 20% 0%, var(--amber-glow), transparent 60%), var(--surface);
+      border-color: rgba(245, 185, 66, 0.28);
+    }
+    .action-card.rose {
+      background: radial-gradient(420px circle at 20% 0%, var(--rose-glow), transparent 60%), var(--surface);
+      border-color: rgba(255, 93, 108, 0.28);
+    }
+    .pill-tag {
+      display: inline-block; padding: 3px 10px; border-radius: 6px;
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+      margin-bottom: 14px; width: fit-content;
+    }
+    .pill-tag.amber { background: rgba(245, 185, 66, 0.16); color: var(--amber); }
+    .pill-tag.rose { background: rgba(255, 93, 108, 0.16); color: var(--rose); }
+
+    .big-callout { font-size: 2.3rem; font-weight: 800; line-height: 1.05; margin: 0 0 6px; }
+    .card-desc { font-size: 0.85rem; color: var(--text-soft); margin: 0 0 14px; }
+
+    .mini-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .mini-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--text-soft); cursor: pointer;
+    }
+    .mini-row:hover { border-color: var(--border-hi); color: var(--text); }
+
+    .btn-amber {
+      background: var(--amber); color: #1b1200; font-weight: 800; font-size: 0.84rem;
+      border: none; border-radius: 999px; padding: 10px 18px; cursor: pointer; width: fit-content;
+    }
+    .btn-rose {
+      background: var(--rose); color: #fff; font-weight: 800; font-size: 0.84rem;
+      border: none; border-radius: 999px; padding: 10px 18px; cursor: pointer; width: fit-content;
     }
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 16px;
+    /* Live Feed Strip & Generic Cards for Inner Tabs */
+    .panel-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px 22px; margin-bottom: 18px;
     }
-    .card h2 { margin: 0 0 12px; font-size: 1rem; display: flex; align-items: center; justify-content: space-between; }
-    .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
-    input[type="text"], input[type="password"], input[type="number"], select {
-      width: 100%;
-      padding: 9px 11px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text);
-      font-size: 0.88rem;
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap; margin-bottom: 14px;
     }
-    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; margin: 8px 0; color: var(--text); }
-    .check-row input { width: auto; }
-    .hint {
-      font-size: 0.78rem; color: var(--muted); background: rgba(99,102,241,0.08);
-      border: 1px solid rgba(99,102,241,0.25); border-radius: 8px; padding: 9px 10px; margin-bottom: 12px;
-    }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    button {
-      cursor: pointer; border: none; border-radius: 8px; padding: 9px 14px;
-      font-size: 0.85rem; font-weight: 600; transition: 0.15s ease;
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-    }
-    button:hover:not(:disabled) { background: #222d44; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-green { background: #059669; border-color: #059669; color: #fff; }
-    .btn-green:hover:not(:disabled) { background: #10b981; }
-    .btn-red { background: #b91c1c; border-color: #b91c1c; color: #fff; }
-    .btn-red:hover:not(:disabled) { background: #dc2626; }
-    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .panel-head h3 { margin: 0; font-size: 1rem; font-weight: 700; }
 
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
-    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); }
-    .tab-btn.active { background: var(--panel-2); border-color: var(--border); color: var(--text); }
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
+    .console-box {
+      background: #050807; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-family: "Cascadia Code", Consolas, monospace; font-size: 0.78rem;
+      color: #b7c7c0; height: 260px; overflow-y: auto; white-space: pre-wrap; line-height: 1.5;
+    }
+    .table-wrap { overflow-x: auto; max-height: 460px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th {
+      text-align: left; padding: 10px 12px; font-size: 0.72rem; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: var(--surface);
+    }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
 
-    .log-box {
-      background: #080c14; border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; height: 240px; overflow-y: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.8rem; color: #cbd5e1; white-space: pre-wrap;
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px;
     }
-    .item-card {
-      background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px; margin-bottom: 10px;
+    label { display: block; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+    input, select, textarea {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border-hi);
+      color: var(--text); border-radius: 10px; padding: 9px 12px; font-size: 0.85rem; font-family: inherit;
     }
-    .item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-    .item-title { font-weight: 700; font-size: 0.94rem; }
-    .badge {
-      padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+    .cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cat-pill {
+      padding: 5px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-soft); cursor: pointer;
     }
-    .badge-applied { background: rgba(16,185,129,0.18); color: #34d399; }
-    .badge-dry_run { background: rgba(56,189,248,0.18); color: #38bdf8; }
-    .badge-blocked { background: rgba(245,158,11,0.18); color: #fbbf24; }
-    .pitch-pre {
-      margin: 8px 0 0; padding: 10px; border-radius: 8px;
-      background: #0b101b; border: 1px solid var(--border);
-      font-size: 0.84rem; white-space: pre-wrap; color: #dbeafe;
-    }
-    .qa-pair { margin-top: 8px; font-size: 0.82rem; }
-    .qa-pair strong { color: var(--amber); }
-    .msg-status { font-size: 0.82rem; margin-top: 8px; min-height: 20px; }
-    .ok { color: #34d399; }
-    .err { color: #f87171; }
+    .cat-pill.active { background: var(--accent); color: #041d12; border-color: var(--accent); }
+    .msg-status { font-size: 0.8rem; color: var(--accent); margin-top: 8px; min-height: 18px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div class="brand">
-        <div class="logo">JA</div>
-        <div>
-          <h1>Jobris · Agent Ambo</h1>
-          <p id="candidate-line">Aakash Karthikairaja · Wellfound AI/ML Auto-Apply</p>
-        </div>
+  <!-- Slim Left Rail -->
+  <aside class="left-rail">
+    <div class="rail-logo" title="Jobris Autonomous Agent">J</div>
+    <button class="rail-btn primary" title="Launch Live 50-App Run" onclick="launchLive50()">+</button>
+    <button class="rail-btn active" id="rail-overview" title="Overview" onclick="switchTab('overview')">⊞</button>
+    <button class="rail-btn" id="rail-applied" title="Applied Jobs" onclick="switchTab('applied')">✓</button>
+    <button class="rail-btn" id="rail-review" title="To Do & Review" onclick="switchTab('review')">!</button>
+    <button class="rail-btn" id="rail-brain" title="Relearning Brain" onclick="switchTab('brain')">🧠</button>
+    <button class="rail-btn" id="rail-settings" title="Console & Settings" onclick="switchTab('settings')">⚙</button>
+  </aside>
+
+  <div class="main-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-word">
+        <span class="brand-check">✔</span>
+        <span>Jobris</span>
       </div>
-      <div class="status-bar">
-        <span class="pill"><span id="status-dot" class="dot"></span><span id="status-text">Idle</span></span>
-        <span class="pill">Active LLM: <strong id="active-llm">—</strong></span>
-        <button id="btn-stop" class="btn-red btn-sm" onclick="stopAgent()" disabled>Stop Agent</button>
+      <div class="top-pill-cluster">
+        <button class="icon-chip active" title="Overview" onclick="switchTab('overview')">◎</button>
+        <button class="icon-chip" title="Applied" onclick="switchTab('applied')">💼</button>
+        <button class="icon-chip" title="Live Console" onclick="switchTab('settings')">⌘</button>
+        <button class="icon-chip" title="Relearning Brain" onclick="switchTab('brain')">⚡</button>
+      </div>
+      <div class="top-right">
+        <select id="themeSelect" class="theme-select" onchange="setTheme(this.value)">
+          <option value="emerald">Theme: Obsidian Emerald</option>
+          <option value="sapphire">Theme: Midnight Sapphire</option>
+          <option value="amethyst">Theme: Amethyst Pulse</option>
+        </select>
+        <div class="avatar" title="Aakash">AK</div>
       </div>
     </header>
 
-    <section class="metrics">
-      <div class="metric"><div class="label">Applied Today</div><div class="val" id="m-today">0 / 25</div></div>
-      <div class="metric"><div class="label">Total Applied</div><div class="val" id="m-total">0</div></div>
-      <div class="metric"><div class="label">Companies</div><div class="val" id="m-companies">0</div></div>
-      <div class="metric"><div class="label">Dry-Run Drafts</div><div class="val" id="m-dry">0</div></div>
-      <div class="metric"><div class="label">Manual Review</div><div class="val" id="m-manual">0</div></div>
-    </section>
+    <!-- Centered Pill Tabs -->
+    <nav class="nav-tabs-wrap">
+      <div class="nav-tabs">
+        <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview')">🏠 Overview</button>
+        <button class="nav-tab" data-tab="applied" onclick="switchTab('applied')">💼 Applied <span class="tab-badge" id="badgeApplied">0</span></button>
+        <button class="nav-tab" data-tab="review" onclick="switchTab('review')">📝 To Do <span class="tab-badge amber" id="badgeReview">0</span></button>
+        <button class="nav-tab" data-tab="brain" onclick="switchTab('brain')">🧠 Relearning <span class="tab-badge purple" id="badgeBrain">0</span></button>
+        <button class="nav-tab" data-tab="settings" onclick="switchTab('settings')">⚙ Console & Config</button>
+      </div>
+    </nav>
 
-    <div class="grid">
-      <div>
-        <div class="card">
-          <h2>LLM Provider &amp; API Key</h2>
-          <div class="hint">
-            <strong>Using Google AI Pro?</strong> Sign in to <a href="https://aistudio.google.com" target="_blank" rel="noreferrer">Google AI Studio</a> with your Pro Google account, claim free API credits / create a Gemini API key, and paste it below (defaults to <code>gemini-3.5-flash-lite</code>).
-          </div>
-          <div class="field">
-            <label for="llm-provider">Provider</label>
-            <select id="llm-provider" onchange="onProviderChange()">
-              <option value="gemini">Google Gemini 3.x / 4.x (AI Studio)</option>
-              <option value="openrouter">OpenRouter</option>
-              <option value="ollama">Local Ollama (CPU)</option>
-            </select>
-          </div>
-          <div class="field" id="gemini-preset-group">
-            <label for="gemini-model-select">Gemini Model Preset</label>
-            <select id="gemini-model-select" onchange="onGeminiPresetChange()">
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Default · Minimal Reasoning)</option>
-              <option value="gemini-3.8-flash">gemini-3.8-flash (Low Reasoning)</option>
-              <option value="gemini-4-hydrogen">gemini-4-hydrogen (Low Reasoning)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="llm-model">Model</label>
-            <input id="llm-model" type="text" placeholder="gemini-3.5-flash-lite" />
-          </div>
-          <div class="field" id="api-key-group">
-            <label for="llm-key">API Key <span id="key-saved-badge" style="color:#34d399;"></span></label>
-            <input id="llm-key" type="password" placeholder="Paste GEMINI_API_KEY or OPENROUTER_API_KEY" />
-          </div>
-          <div class="btn-row">
-            <button onclick="saveLLMConfig()">Save Config (.env)</button>
-            <button class="btn-primary" onclick="testLLM()">Test Connection</button>
-          </div>
-          <div id="llm-test-status" class="msg-status"></div>
-        </div>
+    <main class="container">
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="hero-card">
+          <div>
+            <div class="eyebrow">JOBRIS AUTONOMOUS REPORT</div>
+            <h1 class="hero-role">AI Or ML Engineer</h1>
+            <div class="hero-loc">Bengaluru · Remote & Hybrid</div>
 
-        <div class="card">
-          <h2>Wellfound Automation Controls</h2>
-          <div class="field">
-            <label for="search-url">Target Search Page</label>
-            <select id="search-url" onchange="syncCustomUrl()">
-              <option value="https://wellfound.com/jobs">Wellfound Feed (wellfound.com/jobs)</option>
-              <option value="https://wellfound.com/role/l/machine-learning-engineer/india">ML Engineer · India</option>
-              <option value="https://wellfound.com/role/l/artificial-intelligence-engineer/india">AI Engineer · India</option>
-              <option value="https://wellfound.com/role/l/data-scientist/india">Data Scientist · India</option>
-              <option value="__custom__">Custom URL...</option>
-            </select>
-          </div>
-          <div class="field" id="custom-url-wrap" style="display:none;">
-            <label for="custom-url">Custom Wellfound URL</label>
-            <input id="custom-url" type="text" placeholder="https://wellfound.com/jobs?..." />
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="daily-cap">Daily Cap</label>
-              <input id="daily-cap" type="number" min="1" max="100" value="25" />
+            <div class="live-status-row">
+              <span id="heroDot" class="pulse-dot idle"></span>
+              <span id="heroStatus">Ready · Target 50 live applications</span>
             </div>
-            <div class="field">
-              <label for="max-pages">Max Pages</label>
-              <input id="max-pages" type="number" min="1" max="10" value="2" />
+            <div class="hero-sub">Jobris operates visibly in Chromium on your screen — watch pitches & submissions live.</div>
+            <div class="hero-meta">
+              Engine <strong id="heroModel">gemini-3.5-flash-lite</strong> · Target Cap <strong><span id="heroCap">50</span>/day</strong> · Companies <strong><span id="heroCompanies">0</span></strong>
+            </div>
+
+            <div class="cta-row">
+              <button id="btnLive50" class="btn-emerald" onclick="launchLive50()">Launch Live 50-App Run →</button>
+              <button class="btn-ghost" onclick="switchTab('brain')">🧠 Teach Answers</button>
+              <button id="btnStopHero" class="btn-danger-pill" onclick="stopAgent()" disabled>■ Stop</button>
+            </div>
+            <div id="heroActionMsg" class="msg-status"></div>
+          </div>
+
+          <div class="hero-right">
+            <div>
+              <div class="giant-num" id="heroGiantTotal">0</div>
+              <div class="giant-label">roles processed in pipeline</div>
+              <div class="giant-sub">
+                <strong id="heroAppliedCount">0</strong> confirmed submissions and <strong id="heroReviewCount">0</strong> queued · <strong id="heroTodayCount">0</strong> applied today.
+              </div>
+            </div>
+
+            <div>
+              <div id="capsuleChart" class="capsule-chart"></div>
+              <div class="week-summary"><strong id="weekTotal">0</strong> actions in the last 7 days</div>
             </div>
           </div>
-          <label class="check-row"><input id="chk-filter" type="checkbox" checked /> AI/ML/GenAI keyword filter only</label>
-          <label class="check-row"><input id="chk-fallback" type="checkbox" /> Allow static resume fallback if LLM unavailable</label>
-          <div class="btn-row">
-            <button onclick="startAgent('login')">1. Open Login</button>
-            <button class="btn-primary" onclick="startAgent('dry_run')">2. Run Dry-Run</button>
-            <button class="btn-green" onclick="startAgent('run')">3. Run Live Apply</button>
-          </div>
-          <div id="run-status" class="msg-status"></div>
         </div>
-      </div>
 
-      <div>
-        <div class="card">
-          <div class="tabs">
-            <button class="tab-btn active" onclick="switchTab('live', this)">Live Activity &amp; Drafts</button>
-            <button class="tab-btn" onclick="switchTab('applied', this)">Applied / Drafts DB</button>
-            <button class="tab-btn" onclick="switchTab('manual', this)">Manual Review</button>
-            <button class="tab-btn" onclick="switchTab('resume', this)">Resume Modules</button>
+        <!-- 5-Stage Progress Strip -->
+        <div class="progress-card">
+          <div class="progress-head">
+            <h3>Your progress</h3>
+            <span id="progressSummaryText">Click any stage to inspect records or launch next action.</span>
           </div>
-
-          <div id="tab-live" class="tab-pane active">
-            <div id="live-log" class="log-box">Ready. Click "Test Connection", then "Run Dry-Run" to preview cover notes.</div>
-            <h2 style="margin-top:16px;">Latest Session Drafts</h2>
-            <div id="session-drafts"></div>
-          </div>
-
-          <div id="tab-applied" class="tab-pane">
-            <div id="applied-list"></div>
-          </div>
-
-          <div id="tab-manual" class="tab-pane">
-            <div id="manual-list"></div>
-          </div>
-
-          <div id="tab-resume" class="tab-pane">
-            <div id="resume-box"></div>
+          <div class="stage-grid">
+            <div class="stage-box lit" onclick="switchTab('applied')">
+              <div class="stage-num" id="stApplied">0</div>
+              <div class="stage-lbl">Applied Live</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box lit" onclick="switchTab('applied')">
+              <div class="stage-num" id="stDrafts">0</div>
+              <div class="stage-lbl">AI Drafts</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box lit" onclick="switchTab('applied')">
+              <div class="stage-num" id="stCompanies">0</div>
+              <div class="stage-lbl">Companies</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box" id="stageReviewBox" onclick="switchTab('review')">
+              <div class="stage-num" id="stReview">0</div>
+              <div class="stage-lbl">To Do / Review</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box lit" onclick="switchTab('brain')">
+              <div class="stage-num" id="stLearned">0</div>
+              <div class="stage-lbl">Learned Q&A</div>
+              <div class="stage-line"></div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+
+        <!-- Bottom 2 Action Cards -->
+        <div class="bottom-grid">
+          <div class="action-card amber">
+            <div>
+              <span class="pill-tag amber">TO DO</span>
+              <div class="big-callout" id="todoCount">0</div>
+              <p class="card-desc">blocked or unconfirmed items ready for review & one-click re-queue</p>
+              <div id="todoReasons" class="mini-list"></div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-amber" onclick="requeueRetryable()">Re-queue Retryable →</button>
+              <button class="btn-ghost" onclick="switchTab('review')">Inspect All</button>
+            </div>
+          </div>
+
+          <div class="action-card rose">
+            <div>
+              <span class="pill-tag rose">RELEARNING ENGINE</span>
+              <div class="big-callout" id="brainCallout">0</div>
+              <p class="card-desc">screening answers learned automatically & locked for zero-touch auto-apply</p>
+              <div id="brainPreviewList" class="mini-list"></div>
+            </div>
+            <button class="btn-rose" onclick="switchTab('brain')">Train & Edit Answers →</button>
+          </div>
+        </div>
+
+        <!-- Live Browser Viewport + Telemetry Ticker -->
+        <div class="bottom-grid">
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head">
+              <h3>👁️ Live Wellfound Browser View</h3>
+              <span id="liveFrameBadge" style="font-size:0.74rem; color:var(--accent); font-weight:600;">Waiting for stream...</span>
+            </div>
+            <div style="background:#050807; border:1px solid var(--border); border-radius:12px; overflow:hidden; height:220px; display:grid; place-items:center;">
+              <img id="liveViewportImg" alt="Live Wellfound Chromium Stream" style="width:100%; height:100%; object-fit:contain; display:none;" />
+              <div id="liveViewportPlaceholder" style="color:var(--muted); font-size:0.8rem; text-align:center; padding:16px;">
+                Live Chromium screen stream appears automatically here while Jobris applies.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head">
+              <h3>🖥️ Live Visual Browser Telemetry</h3>
+              <button class="btn-ghost" style="padding:5px 12px; font-size:0.76rem;" onclick="switchTab('settings')">Open Full Console</button>
+            </div>
+            <div id="miniConsole" class="console-box" style="height:220px;">Waiting for live run telemetry...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: APPLIED -->
+      <section id="tab-applied" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>💼 Applications & AI Pitches</h3>
+            <span style="color:var(--muted); font-size:0.82rem;">Showing latest confirmed applications and dry-run pitch previews</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Status</th><th>Role</th><th>Company</th><th>Pitch Excerpt</th><th>Timestamp</th></tr></thead>
+              <tbody id="appliedTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: MANUAL REVIEW / TO DO -->
+      <section id="tab-review" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>📝 Blocked & Manual Review Queue</h3>
+            <div style="display:flex; gap:8px;">
+              <button class="btn-amber" style="padding:7px 14px;" onclick="requeueRetryable()">↻ Re-queue Retryable</button>
+            </div>
+          </div>
+          <div id="reviewFilterPills" class="cat-pills" style="margin-bottom:14px;"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Role & Company</th><th>Category</th><th>Reason</th><th>Actions</th></tr></thead>
+              <tbody id="reviewTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: RELEARNING BRAIN -->
+      <section id="tab-brain" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>🧠 Self-Learning Q&A Memory (Answer Once → Reuse Forever)</h3>
+          </div>
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div>
+              <label for="qaQuestion">Screening Question / Prompt Pattern</label>
+              <input id="qaQuestion" placeholder="e.g., Why do you want to join this startup or what is your expected CTC?" />
+            </div>
+            <div>
+              <label for="qaAnswer">Golden Answer (Locked for Auto-Apply)</label>
+              <textarea id="qaAnswer" rows="3" placeholder="Enter your crisp, factual answer..."></textarea>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <button class="btn-emerald" style="padding:9px 18px;" onclick="saveLearnedQa()">Save & Lock Golden Answer</button>
+            <span id="qaMsg" class="msg-status" style="margin:0;"></span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>Saved & Auto-Learned Screening Answers</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Source</th><th>Question</th><th>Answer</th><th>Used</th><th>Action</th></tr></thead>
+              <tbody id="brainTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: CONSOLE & SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="bottom-grid">
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head"><h3>🚀 Agent Run Settings</h3></div>
+            <div class="form-grid">
+              <div>
+                <label for="cfgMode">Execution Mode</label>
+                <select id="cfgMode">
+                  <option value="run">LIVE (Visible Chrome + Submit)</option>
+                  <option value="dry_run">DRY-RUN (Draft Only)</option>
+                  <option value="login">Login Browser Only</option>
+                </select>
+              </div>
+              <div>
+                <label for="cfgCap">Target Cap (Applications)</label>
+                <input id="cfgCap" type="number" min="1" max="100" value="50" />
+              </div>
+              <div>
+                <label for="cfgPages">Pages Per Search URL</label>
+                <input id="cfgPages" type="number" min="1" max="10" value="3" />
+              </div>
+            </div>
+            <div class="cta-row">
+              <button id="btnStartCustom" class="btn-emerald" style="padding:9px 18px;" onclick="startCustomRun()">▶ Start Agent</button>
+              <button id="btnStopCustom" class="btn-danger-pill" style="padding:9px 18px;" onclick="stopAgent()" disabled>■ Stop</button>
+            </div>
+            <div id="cfgRunMsg" class="msg-status"></div>
+          </div>
+
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head"><h3>✨ Gemini 3.x / LLM Engine</h3></div>
+            <div class="form-grid">
+              <div>
+                <label for="llmProvider">Provider</label>
+                <select id="llmProvider" onchange="onProviderChange()">
+                  <option value="gemini">Google Gemini</option>
+                  <option value="openrouter">OpenRouter</option>
+                </select>
+              </div>
+              <div>
+                <label for="llmModel">Model</label>
+                <select id="llmModel">
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+                  <option value="openrouter/auto">openrouter/auto</option>
+                </select>
+              </div>
+              <div>
+                <label for="llmKey">API Key (leave blank to keep)</label>
+                <input id="llmKey" type="password" placeholder="Paste API key..." />
+              </div>
+            </div>
+            <div class="cta-row">
+              <button class="btn-ghost" onclick="saveLlm()">Save Config</button>
+              <button class="btn-emerald" style="padding:9px 18px;" onclick="testLlm()">Test Connection</button>
+            </div>
+            <div id="llmMsg" class="msg-status"></div>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-top:18px;">
+          <div class="panel-head"><h3>🖥️ Full Agent Telemetry Console</h3></div>
+          <div id="fullConsole" class="console-box" style="height:360px;">Waiting for logs...</div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script>
-    const DEFAULT_MODELS = {
-      gemini: 'gemini-3.5-flash-lite',
-      openrouter: 'anthropic/claude-3.5-haiku',
-      ollama: 'llama3:8b'
-    };
-    const GEMINI_PRESETS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
-    let activeTab = 'live';
-    let configInitialized = false;
-    let providerKeyStatus = { gemini: false, openrouter: false, ollama: true };
+    let currentTab = 'overview';
+    let selectedCategory = 'ALL';
 
     function esc(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[c]));
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
-    function switchTab(id, btn) {
-      activeTab = id;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('tab-' + id).classList.add('active');
+    function setTheme(name) {
+      document.documentElement.setAttribute('data-theme', name);
+      localStorage.setItem('jobris_theme', name);
+    }
+    const savedTheme = localStorage.getItem('jobris_theme');
+    if (savedTheme) {
+      setTheme(savedTheme);
+      document.getElementById('themeSelect').value = savedTheme;
     }
 
-    function updateKeyBadge() {
-      const p = document.getElementById('llm-provider').value;
-      const badge = document.getElementById('key-saved-badge');
-      if (p === 'ollama') {
-        badge.textContent = '';
-        return;
-      }
-      const hasKey = Boolean(providerKeyStatus[p]);
-      badge.textContent = hasKey ? '(key configured)' : '(no key set)';
-      badge.style.color = hasKey ? '#34d399' : '#fbbf24';
-    }
-
-    function onGeminiPresetChange() {
-      const sel = document.getElementById('gemini-model-select').value;
-      document.getElementById('llm-model').value = sel;
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-tab').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+      document.querySelectorAll('.rail-btn[id^="rail-"]').forEach(el => el.classList.remove('active'));
+      const railEl = document.getElementById('rail-' + tab);
+      if (railEl) railEl.classList.add('active');
     }
 
     function onProviderChange() {
-      const p = document.getElementById('llm-provider').value;
-      const m = document.getElementById('llm-model');
-      if (!m.value || Object.values(DEFAULT_MODELS).includes(m.value) || GEMINI_PRESETS.includes(m.value)) {
-        m.value = DEFAULT_MODELS[p] || '';
-      }
-      document.getElementById('gemini-preset-group').style.display = (p === 'gemini') ? 'block' : 'none';
-      if (p === 'gemini' && GEMINI_PRESETS.includes(m.value)) {
-        document.getElementById('gemini-model-select').value = m.value;
-      }
-      document.getElementById('api-key-group').style.display = (p === 'ollama') ? 'none' : 'block';
-      updateKeyBadge();
+      const p = document.getElementById('llmProvider').value;
+      const m = document.getElementById('llmModel');
+      if (p === 'gemini' && m.value.startsWith('openrouter')) m.value = 'gemini-3.5-flash-lite';
+      if (p === 'openrouter' && !m.value.startsWith('openrouter')) m.value = 'openrouter/auto';
     }
 
-    function syncCustomUrl() {
-      const val = document.getElementById('search-url').value;
-      document.getElementById('custom-url-wrap').style.display = (val === '__custom__') ? 'block' : 'none';
-    }
-
-    async function saveLLMConfig() {
-      const provider = document.getElementById('llm-provider').value;
-      const model = document.getElementById('llm-model').value.trim();
-      const api_key = document.getElementById('llm-key').value.trim();
-      const statusEl = document.getElementById('llm-test-status');
-      statusEl.textContent = 'Saving configuration...';
-      statusEl.className = 'msg-status';
-      const res = await fetch('/api/config', {
+    async function postJson(url, body) {
+      const res = await fetch(url, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ provider, model, api_key })
+        body: JSON.stringify(body || {})
       });
-      const data = await res.json();
-      if (data.ok) {
-        statusEl.textContent = 'Saved to .env (' + data.provider + '/' + data.model + ')';
-        statusEl.className = 'msg-status ok';
-        document.getElementById('llm-key').value = '';
-        await refreshState();
-      } else {
-        statusEl.textContent = data.error || 'Failed to save config';
-        statusEl.className = 'msg-status err';
-      }
+      return res.json();
     }
 
-    async function testLLM() {
-      const provider = document.getElementById('llm-provider').value;
-      const model = document.getElementById('llm-model').value.trim();
-      const api_key = document.getElementById('llm-key').value.trim();
-      const statusEl = document.getElementById('llm-test-status');
-      statusEl.textContent = 'Testing connection...';
-      statusEl.className = 'msg-status';
-      const res = await fetch('/api/test-llm', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ provider, model, api_key })
-      });
-      const data = await res.json();
-      statusEl.textContent = data.message || (data.ok ? 'Connected' : 'Connection failed');
-      statusEl.className = 'msg-status ' + (data.ok ? 'ok' : 'err');
+    async function launchLive50() {
+      const cap = parseInt(document.getElementById('cfgCap').value || '50', 10);
+      const pages = parseInt(document.getElementById('cfgPages').value || '3', 10);
+      const res = await postJson('/api/start', { mode: 'run', daily_cap: cap, max_pages: pages });
+      document.getElementById('heroActionMsg').textContent = res.ok
+        ? 'Live Chromium browser launching! Watch Wellfound automation on your desktop.'
+        : (res.error || 'Could not start.');
+      refreshState();
     }
 
-    async function startAgent(mode) {
-      const sel = document.getElementById('search-url').value;
-      const url = sel === '__custom__' ? document.getElementById('custom-url').value.trim() : sel;
-      const payload = {
-        mode,
-        provider: document.getElementById('llm-provider').value,
-        model: document.getElementById('llm-model').value.trim(),
-        api_key: document.getElementById('llm-key').value.trim(),
-        search_urls: url ? [url] : [],
-        daily_cap: parseInt(document.getElementById('daily-cap').value || '25', 10),
-        max_pages: parseInt(document.getElementById('max-pages').value || '2', 10),
-        filter_relevant_only: document.getElementById('chk-filter').checked,
-        allow_fallback: document.getElementById('chk-fallback').checked,
-      };
-      const el = document.getElementById('run-status');
-      const res = await fetch('/api/start', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      el.textContent = data.message || (data.ok ? 'Started' : data.error);
-      el.className = 'msg-status ' + (data.ok ? 'ok' : 'err');
-      await refreshState();
+    async function startCustomRun() {
+      const mode = document.getElementById('cfgMode').value;
+      const daily_cap = parseInt(document.getElementById('cfgCap').value || '50', 10);
+      const max_pages = parseInt(document.getElementById('cfgPages').value || '3', 10);
+      const res = await postJson('/api/start', { mode, daily_cap, max_pages });
+      document.getElementById('cfgRunMsg').textContent = res.ok ? res.message : (res.error || 'Error');
+      refreshState();
     }
 
     async function stopAgent() {
-      await fetch('/api/stop', { method: 'POST' });
-      await refreshState();
+      await postJson('/api/stop', {});
+      refreshState();
     }
 
-    async function retryManual(jobUrl) {
-      await fetch('/api/manual-review/delete', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ job_url: jobUrl })
-      });
-      await refreshState();
+    async function requeueRetryable() {
+      const res = await postJson('/api/manual-review/clear-retryable', {});
+      document.getElementById('heroActionMsg').textContent = `Re-queued ${res.removed || 0} retryable item(s) for fresh applying.`;
+      refreshState();
     }
 
-    async function clearManualCategory(category) {
-      await fetch('/api/manual-review/clear-category', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ category })
-      });
-      await refreshState();
+    async function requeueCategory(cat) {
+      const res = await postJson('/api/manual-review/clear-category', { category: cat });
+      document.getElementById('heroActionMsg').textContent = `Re-queued ${res.removed || 0} '${cat}' item(s).`;
+      refreshState();
     }
 
-    function renderDraftCard(d) {
-      const qaHtml = Object.entries(d.screening_answers || {}).map(([q, a]) =>
-        `<div class="qa-pair"><strong>Q:</strong> ${esc(q)}<div class="pitch-pre">${esc(a)}</div></div>`
-      ).join('');
-      const badge = d.submit_ready
-        ? '<span class="badge badge-applied">Submit Ready</span>'
-        : `<span class="badge badge-blocked">${esc(d.blocking_reason || 'Blocked')}</span>`;
-      return `
-        <div class="item-card">
-          <div class="item-head">
-            <div>
-              <div class="item-title">${esc(d.role_title)} · ${esc(d.company_name)}</div>
-              <div style="font-size:0.78rem; color:var(--muted);">
-                <a href="${esc(d.job_url)}" target="_blank" rel="noreferrer">${esc(d.job_url)}</a>
-                ${d.hiring_contact_name ? ' · Contact: ' + esc(d.hiring_contact_name) : ''}
-              </div>
+    async function deleteReview(jobUrl) {
+      await postJson('/api/manual-review/delete', { job_url: jobUrl });
+      refreshState();
+    }
+
+    async function saveLearnedQa() {
+      const question_raw = document.getElementById('qaQuestion').value.trim();
+      const answer = document.getElementById('qaAnswer').value.trim();
+      const res = await postJson('/api/learned-qa/save', { question_raw, answer });
+      document.getElementById('qaMsg').textContent = res.ok ? 'Saved & locked into Relearning Brain ✓' : (res.error || 'Error');
+      if (res.ok) {
+        document.getElementById('qaQuestion').value = '';
+        document.getElementById('qaAnswer').value = '';
+      }
+      refreshState();
+    }
+
+    function editQa(qRaw, ans) {
+      document.getElementById('qaQuestion').value = qRaw;
+      document.getElementById('qaAnswer').value = ans;
+      switchTab('brain');
+      document.getElementById('qaAnswer').focus();
+    }
+
+    async function deleteQa(id) {
+      await postJson('/api/learned-qa/delete', { id });
+      refreshState();
+    }
+
+    async function saveLlm() {
+      const provider = document.getElementById('llmProvider').value;
+      const model = document.getElementById('llmModel').value;
+      const api_key = document.getElementById('llmKey').value.trim();
+      const res = await postJson('/api/config', { provider, model, api_key });
+      document.getElementById('llmMsg').textContent = res.ok ? `Saved ${res.provider}/${res.model}` : (res.error || 'Error');
+      document.getElementById('llmKey').value = '';
+      refreshState();
+    }
+
+    async function testLlm() {
+      const provider = document.getElementById('llmProvider').value;
+      const model = document.getElementById('llmModel').value;
+      const api_key = document.getElementById('llmKey').value.trim();
+      document.getElementById('llmMsg').textContent = 'Testing connection...';
+      const res = await postJson('/api/test-llm', { provider, model, api_key });
+      document.getElementById('llmMsg').textContent = res.message || (res.ok ? 'Connected' : 'Failed');
+    }
+
+    function renderCapsuleChart(series) {
+      const days = series && series.length ? series : [];
+      const maxVal = Math.max(1, ...days.map(d => d.total || 0));
+      let weekSum = 0;
+      document.getElementById('capsuleChart').innerHTML = days.map(d => {
+        const val = d.total || 0;
+        weekSum += val;
+        const pct = val > 0 ? Math.max(12, Math.round((val / maxVal) * 70)) : 4;
+        const cls = d.is_today ? ' today' : '';
+        return `
+          <div class="cap-col">
+            <div class="cap-val${cls}">${val}</div>
+            <div class="cap-track">
+              <div class="cap-bar${cls}" style="height:${pct}px" title="${esc(d.date)}: ${val} actions (${d.applied} applied, ${d.dry_run} drafts)"></div>
             </div>
-            ${badge}
-          </div>
-          ${d.cover_note ? `<div class="pitch-pre">${esc(d.cover_note)}</div>` : ''}
-          ${qaHtml}
-        </div>
-      `;
+            <div class="cap-day${cls}">${esc(d.label)}</div>
+          </div>`;
+      }).join('');
+      document.getElementById('weekTotal').textContent = weekSum;
     }
 
     async function refreshState() {
       try {
         const res = await fetch('/api/state');
         const data = await res.json();
+        const stats = data.stats || {};
+        const cap = data.daily_cap || 50;
+        const appliedTotal = stats.applied_total || 0;
+        const appliedToday = stats.applied_today || 0;
+        const dryTotal = stats.dry_run_total || 0;
+        const reviewTotal = stats.manual_review_total || 0;
+        const learnedTotal = stats.learned_qa_total || 0;
+        const companiesTotal = stats.companies_applied || 0;
 
-        document.getElementById('m-today').textContent = `${data.stats.applied_today} / ${data.daily_cap}`;
-        document.getElementById('m-total').textContent = data.stats.applied_total;
-        document.getElementById('m-companies').textContent = data.stats.companies_applied;
-        document.getElementById('m-dry').textContent = data.stats.dry_run_total;
-        document.getElementById('m-manual').textContent = data.stats.manual_review_total;
+        // Badges & KPIs
+        document.getElementById('badgeApplied').textContent = appliedTotal;
+        document.getElementById('badgeReview').textContent = reviewTotal;
+        document.getElementById('badgeBrain').textContent = learnedTotal;
 
-        const running = data.running;
-        document.getElementById('status-text').textContent = data.status_label;
-        const dot = document.getElementById('status-dot');
-        dot.className = 'dot' + (running ? (data.stopping ? ' stopping' : ' running') : '');
-        document.getElementById('btn-stop').disabled = !running;
-        document.getElementById('active-llm').textContent = `${data.llm.provider} / ${data.llm.model}`;
+        const dot = document.getElementById('heroDot');
+        dot.className = 'pulse-dot ' + (data.running ? 'running' : 'idle');
+        document.getElementById('heroStatus').textContent = data.running
+          ? `${data.status_label} · ${appliedToday}/${cap} live today`
+          : `Ready · Target ${cap} applications (${appliedToday}/${cap} done today)`;
 
-        providerKeyStatus = {
-          gemini: Boolean(data.llm.has_gemini_key),
-          openrouter: Boolean(data.llm.has_openrouter_key),
-          ollama: true
-        };
-        if (!configInitialized) {
-          document.getElementById('llm-provider').value = data.llm.provider;
-          document.getElementById('llm-model').value = data.llm.model;
-          onProviderChange();
-          configInitialized = true;
-        } else {
-          updateKeyBadge();
-        }
+        const llm = data.llm || {};
+        document.getElementById('heroModel').textContent = `${llm.provider || 'gemini'}/${llm.model || 'gemini-3.5-flash-lite'}`;
+        document.getElementById('heroCap').textContent = cap;
+        document.getElementById('heroCompanies').textContent = companiesTotal;
 
-        const logBox = document.getElementById('live-log');
-        const wasNearBottom = logBox.scrollTop + logBox.clientHeight >= logBox.scrollHeight - 40;
-        logBox.textContent = (data.logs && data.logs.length) ? data.logs.join('\\n') : 'No activity yet.';
-        if (wasNearBottom) logBox.scrollTop = logBox.scrollHeight;
+        document.getElementById('heroGiantTotal').textContent = (appliedTotal + dryTotal + reviewTotal).toLocaleString();
+        document.getElementById('heroAppliedCount').textContent = appliedTotal;
+        document.getElementById('heroReviewCount').textContent = reviewTotal;
+        document.getElementById('heroTodayCount').textContent = appliedToday;
 
-        const draftsEl = document.getElementById('session-drafts');
-        draftsEl.innerHTML = (data.session_drafts && data.session_drafts.length)
-          ? data.session_drafts.map(renderDraftCard).join('')
-          : '<p style="color:var(--muted); font-size:0.85rem;">No drafts captured in this session yet.</p>';
+        document.getElementById('stApplied').textContent = appliedTotal;
+        document.getElementById('stDrafts').textContent = dryTotal;
+        document.getElementById('stCompanies').textContent = companiesTotal;
+        document.getElementById('stReview').textContent = reviewTotal;
+        document.getElementById('stLearned').textContent = learnedTotal;
+        document.getElementById('stageReviewBox').classList.toggle('lit', reviewTotal === 0);
 
-        const appliedEl = document.getElementById('applied-list');
-        appliedEl.innerHTML = (data.applied_jobs && data.applied_jobs.length)
-          ? data.applied_jobs.map(item => {
-              const qa = Object.entries(item.screening_answers || {}).map(([q, a]) =>
-                `<div class="qa-pair"><strong>Q:</strong> ${esc(q)}<div class="pitch-pre">${esc(a)}</div></div>`
-              ).join('');
-              const cls = item.status === 'applied' ? 'badge-applied' : 'badge-dry_run';
-              return `
-                <div class="item-card">
-                  <div class="item-head">
-                    <div>
-                      <div class="item-title">${esc(item.role)} · ${esc(item.company)}</div>
-                      <div style="font-size:0.78rem; color:var(--muted);">
-                        <a href="${esc(item.job_url)}" target="_blank" rel="noreferrer">${esc(item.job_url)}</a> · ${esc(item.applied_at)}
-                      </div>
-                    </div>
-                    <span class="badge ${cls}">${esc(item.status)}</span>
-                  </div>
-                  ${item.pitch_used ? `<div class="pitch-pre">${esc(item.pitch_used)}</div>` : ''}
-                  ${qa}
-                </div>`;
-            }).join('')
-          : '<p style="color:var(--muted); font-size:0.85rem;">No applied or dry-run jobs recorded yet.</p>';
+        document.getElementById('btnLive50').disabled = data.running;
+        document.getElementById('btnStartCustom').disabled = data.running;
+        document.getElementById('btnStopHero').disabled = !data.running;
+        document.getElementById('btnStopCustom').disabled = !data.running;
 
-        const manualEl = document.getElementById('manual-list');
+        renderCapsuleChart(data.daily_activity || []);
+
+        // Bottom Left TO DO card
+        document.getElementById('todoCount').textContent = reviewTotal;
         const summary = data.manual_review_summary || {};
-        const summaryEntries = Object.entries(summary);
-        const summaryBar = summaryEntries.length
-          ? `<div class="item-card" style="margin-bottom:12px;">
-               <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">Grouped by Reason (click to selectively re-queue):</div>
-               <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                 ${summaryEntries.map(([cat, cnt]) =>
-                   `<button class="btn-sm" onclick="clearManualCategory('${esc(cat)}')">Re-queue ${esc(cat)} (${cnt})</button>`
-                 ).join('')}
-               </div>
-             </div>`
-          : '';
-        manualEl.innerHTML = (data.manual_review && data.manual_review.length)
-          ? summaryBar + data.manual_review.map(item => `
-              <div class="item-card">
-                <div class="item-head">
-                  <div>
-                    <div class="item-title">${esc(item.role)} · ${esc(item.company)}</div>
-                    <div style="font-size:0.78rem; color:var(--muted);">
-                      <a href="${esc(item.job_url)}" target="_blank" rel="noreferrer">${esc(item.job_url)}</a> · ${esc(item.logged_at)}
-                    </div>
-                  </div>
-                  <div style="display:flex; align-items:center; gap:6px;">
-                    <span class="badge badge-blocked">${esc(item.category || 'other')}</span>
-                    <button class="btn-sm" onclick="retryManual('${esc(item.job_url)}')">Re-queue</button>
-                  </div>
-                </div>
-                <div style="margin-top:8px; font-size:0.83rem; color:#fbbf24;">Reason: ${esc(item.reason)}</div>
-              </div>`).join('')
-          : '<p style="color:var(--muted); font-size:0.85rem;">Manual review queue is empty.</p>';
+        const reasonRows = Object.entries(summary).slice(0, 3).map(([cat, cnt]) => `
+          <div class="mini-row" onclick="requeueCategory('${esc(cat)}')" title="Click to re-queue ${esc(cat)} items">
+            <span><strong>${cnt}</strong> ${esc(cat)}</span>
+            <span>Re-queue →</span>
+          </div>
+        `).join('');
+        document.getElementById('todoReasons').innerHTML = reasonRows || '<div class="mini-row"><span>All clear — zero blocked jobs!</span><span>✓</span></div>';
 
-        const resEl = document.getElementById('resume-box');
-        if (!resEl.innerHTML) {
-          resEl.innerHTML = `
-            <div class="item-card">
-              <div class="item-title">${esc(data.profile.name)} · ${esc(data.profile.email)}</div>
-              <p style="font-size:0.84rem; color:var(--muted); margin:6px 0;">${esc(data.profile.summary)}</p>
-              <div style="font-size:0.8rem;">
-                <a href="${esc(data.profile.portfolio_url)}" target="_blank" rel="noreferrer">Portfolio</a> ·
-                <a href="${esc(data.profile.github_url)}" target="_blank" rel="noreferrer">GitHub</a> ·
-                <a href="${esc(data.profile.linkedin_url)}" target="_blank" rel="noreferrer">LinkedIn</a>
-              </div>
-            </div>
-          ` + data.modules.map(m => `
-            <div class="item-card">
-              <div class="item-title">${esc(m.role)} · ${esc(m.organization)} <span style="color:var(--muted); font-weight:400;">(${esc(m.duration)})</span></div>
-              <div style="font-size:0.76rem; color:var(--blue); margin:4px 0;">Tags: ${esc((m.domain_tags || []).join(', '))}</div>
-              <div style="font-size:0.83rem; color:var(--text);">${esc(m.summary)}</div>
-            </div>
-          `).join('');
+        // Bottom Right RELEARNING card
+        document.getElementById('brainCallout').textContent = learnedTotal;
+        const qaList = data.learned_qa || [];
+        document.getElementById('brainPreviewList').innerHTML = qaList.slice(0, 2).map(q => `
+          <div class="mini-row" onclick="switchTab('brain')">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:85%;">${esc(q.question_raw)}</span>
+            <span>${esc(q.source)}</span>
+          </div>
+        `).join('') || `<div class="mini-row" onclick="switchTab('brain')"><span>Teach Jobris your first custom screening answer</span><span>→</span></div>`;
+
+        // Consoles & Live Viewport Stream
+        const img = document.getElementById('liveViewportImg');
+        const ph = document.getElementById('liveViewportPlaceholder');
+        const fBadge = document.getElementById('liveFrameBadge');
+        if (data.frame_ts) {
+          img.src = '/api/live-frame?t=' + encodeURIComponent(data.frame_ts);
+          img.style.display = 'block';
+          ph.style.display = 'none';
+          fBadge.textContent = data.running ? 'LIVE STREAM' : 'Last Captured Frame';
         }
-      } catch (err) {
-        console.error(err);
+        const logText = (data.logs || []).join('\\n') || 'Ready. Click Launch Live 50-App Run to watch visible Wellfound automation.';
+        ['miniConsole', 'fullConsole'].forEach(id => {
+          const el = document.getElementById(id);
+          const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 28;
+          el.textContent = logText;
+          if (atBottom) el.scrollTop = el.scrollHeight;
+        });
+
+        // Applied Table
+        const applied = data.applied_jobs || [];
+        document.getElementById('appliedTableBody').innerHTML = applied.map(a => `
+          <tr>
+            <td><span class="tab-badge ${a.status === 'applied' ? '' : 'amber'}">${esc(a.status)}</span></td>
+            <td><a href="${esc(a.job_url)}" target="_blank">${esc(a.role)}</a></td>
+            <td>${esc(a.company)}</td>
+            <td><small style="color:var(--text-soft)">${esc((a.pitch_used || '').slice(0, 120))}${(a.pitch_used || '').length > 120 ? '...' : ''}</small></td>
+            <td><small style="color:var(--muted)">${esc(a.applied_at)}</small></td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">No applications logged yet.</td></tr>';
+
+        // Review Table
+        const cats = ['ALL', ...Object.keys(summary)];
+        document.getElementById('reviewFilterPills').innerHTML = cats.map(c => {
+          const cnt = c === 'ALL' ? reviewTotal : summary[c];
+          return `<span class="cat-pill ${selectedCategory === c ? 'active' : ''}" onclick="selectedCategory='${esc(c)}';refreshState()">${esc(c)} (${cnt})</span>`;
+        }).join('');
+        const filtered = (data.manual_review || []).filter(i => selectedCategory === 'ALL' || i.category === selectedCategory);
+        document.getElementById('reviewTableBody').innerHTML = filtered.map(i => `
+          <tr>
+            <td><a href="${esc(i.job_url)}" target="_blank">${esc(i.role)}</a><br><small style="color:var(--muted)">${esc(i.company)}</small></td>
+            <td><span class="tab-badge amber">${esc(i.category)}</span></td>
+            <td><small style="color:var(--text-soft)">${esc(i.reason)}</small></td>
+            <td><button class="btn-ghost" style="padding:4px 10px;font-size:0.74rem;" onclick="deleteReview('${esc(i.job_url)}')">Re-queue</button></td>
+          </tr>
+        `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">Queue empty!</td></tr>';
+
+        // Relearning Table
+        document.getElementById('brainTableBody').innerHTML = qaList.map(q => `
+          <tr>
+            <td><span class="tab-badge ${q.source === 'user' ? '' : 'purple'}">${esc(q.source)}</span></td>
+            <td><strong>${esc(q.question_raw)}</strong></td>
+            <td><small style="color:var(--text-soft)">${esc(q.answer)}</small></td>
+            <td>${q.times_used || 1}×</td>
+            <td style="white-space:nowrap;">
+              <button class="btn-ghost" style="padding:4px 10px;font-size:0.74rem;" onclick="editQa('${esc(q.question_raw)}','${esc(q.answer)}')">Edit</button>
+              <button class="btn-danger-pill" style="padding:4px 10px;font-size:0.74rem;" onclick="deleteQa(${q.id})">✕</button>
+            </td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">Jobris will automatically store screening Q&As here as it applies live, or you can teach answers above.</td></tr>';
+      } catch (e) {
+        console.error(e);
       }
     }
 
@@ -641,6 +1051,17 @@ class DashboardController:
         self._stop_event = threading.Event()
         self._mode_label = "Idle"
         self._daily_cap = DAILY_APPLICATION_CAP
+        self._latest_frame: bytes | None = None
+        self._frame_ts: int = 0
+
+    def _on_frame(self, frame_bytes: bytes) -> None:
+        with self._lock:
+            self._latest_frame = frame_bytes
+            self._frame_ts = int(datetime.now().timestamp() * 1000)
+
+    def get_latest_frame(self) -> bytes | None:
+        with self._lock:
+            return self._latest_frame
 
     def log(self, message: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
@@ -721,9 +1142,13 @@ class DashboardController:
             if self.is_running():
                 return {"ok": False, "error": f"Agent is already active ({self._mode_label})."}
 
-            mode = str(payload.get("mode", "dry_run"))
-            if mode not in ("login", "dry_run", "run"):
-                return {"ok": False, "error": f"Invalid mode: {mode}"}
+            raw_mode = payload.get("mode")
+            if raw_mode in ("login", "dry_run", "run"):
+                mode = str(raw_mode)
+            elif "dry_run" in payload:
+                mode = "dry_run" if bool(payload.get("dry_run")) else "run"
+            else:
+                mode = "run"
 
             provider = str(payload.get("provider") or LLMConfig().provider)
             model = str(payload.get("model") or "")
@@ -732,7 +1157,7 @@ class DashboardController:
                 self.save_llm_config(provider, model, api_key)
 
             daily_cap = int(payload.get("daily_cap") or DAILY_APPLICATION_CAP)
-            max_pages = int(payload.get("max_pages") or 2)
+            max_pages = int(payload.get("max_pages") or 3)
             search_urls = payload.get("search_urls") or WELLFOUND_SEARCH_URLS
             filter_relevant_only = bool(payload.get("filter_relevant_only", True))
             allow_fallback = bool(payload.get("allow_fallback", False))
@@ -757,6 +1182,7 @@ class DashboardController:
                 filter_relevant_only=filter_relevant_only,
                 on_dry_run_draft=self._on_draft,
                 on_event=self.log,
+                on_frame=self._on_frame,
                 stop_event=self._stop_event,
             )
 
@@ -798,6 +1224,7 @@ class DashboardController:
             "stopping": stopping,
             "status_label": "Stopping..." if stopping else status_label,
             "daily_cap": daily_cap,
+            "frame_ts": self._frame_ts,
             "llm": {
                 "provider": cfg.provider,
                 "model": cfg.model,
@@ -806,6 +1233,8 @@ class DashboardController:
                 "has_openrouter_key": bool(os.getenv("OPENROUTER_API_KEY")),
             },
             "stats": self.db.get_stats(),
+            "daily_activity": self.db.get_daily_activity(days=7),
+            "learned_qa": self.db.get_learned_qa_list(limit=120),
             "logs": logs,
             "session_drafts": session_drafts,
             "applied_jobs": self.db.get_recent_applied(limit=80),
@@ -869,6 +1298,21 @@ def make_handler(controller: DashboardController):
             if path == "/api/state":
                 self._send_json(HTTPStatus.OK, controller.get_state())
                 return
+            if path == "/api/live-frame":
+                frame = controller.get_latest_frame()
+                if not frame:
+                    self.send_response(HTTPStatus.NO_CONTENT)
+                    self._send_cors_headers()
+                    self.end_headers()
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(frame)))
+                self._send_cors_headers()
+                self.end_headers()
+                self.wfile.write(frame)
+                return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
         def do_POST(self) -> None:
@@ -918,6 +1362,20 @@ def make_handler(controller: DashboardController):
                 removed = controller.db.clear_retryable_manual_review()
                 controller.log(f"Re-queued {removed} retryable manual_review item(s).")
                 self._send_json(HTTPStatus.OK, {"ok": True, "removed": removed})
+                return
+            if path == "/api/learned-qa/save":
+                q_raw = str(payload.get("question_raw", "")).strip()
+                ans = str(payload.get("answer", "")).strip()
+                res = controller.db.upsert_learned_qa(q_raw, ans, source="user")
+                if res.get("ok"):
+                    controller.log(f"Relearned golden answer for: {q_raw[:60]}")
+                self._send_json(HTTPStatus.OK, res)
+                return
+            if path == "/api/learned-qa/delete":
+                qa_id = int(payload.get("id") or 0)
+                if qa_id:
+                    controller.db.delete_learned_qa(qa_id)
+                self._send_json(HTTPStatus.OK, {"ok": True})
                 return
 
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
