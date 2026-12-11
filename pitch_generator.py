@@ -112,6 +112,7 @@ class PitchGenerator:
         self.candidate_context = format_candidate_context(CANDIDATE_PROFILE)
         self._grounding_corpus = self._build_grounding_corpus()
         self._fit_cache: dict[str, RoleFitReport] = {}
+        self._auth_failed: bool = False
         self._client: OpenAI | None = None
         if self.config.api_key:
             self._client = OpenAI(
@@ -153,6 +154,10 @@ class PitchGenerator:
 
     def health_check(self, timeout_seconds: float = 12.0) -> tuple[bool, str, float]:
         """Run a lightweight connectivity & latency check against the active LLM endpoint."""
+        if self._auth_failed:
+            raise PitchGenerationError(
+                f"LLM endpoint disabled for this session after auth/billing error ({self.config.provider})."
+            )
         if self._client is None:
             return (
                 False,
@@ -393,6 +398,10 @@ class PitchGenerator:
 
     def _call_llm(self, system_prompt: str, user_prompt: str) -> str:
         """Invoke the LLM endpoint with exponential backoff (up to 3 retries on 429/503)."""
+        if self._auth_failed:
+            raise PitchGenerationError(
+                f"LLM endpoint disabled for this session after auth/billing error ({self.config.provider})."
+            )
         if self._client is None:
             raise PitchGenerationError(
                 f"No API key configured for LLM provider '{self.config.provider}'."
@@ -416,6 +425,11 @@ class PitchGenerator:
             except PitchGenerationError:
                 raise
             except Exception as exc:
+                status_code = getattr(exc, "status_code", None)
+                if status_code in (401, 402, 403) or any(
+                    tok in str(exc) for tok in ("401", "402", "403")
+                ):
+                    self._auth_failed = True
                 if attempt < max_retries and self._is_retryable_error(exc):
                     delay = (2**attempt) + random.uniform(0.1, 0.4)
                     logger.warning(

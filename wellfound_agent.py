@@ -124,6 +124,7 @@ class WellfoundAgent:
         filter_relevant_only: bool = True,
         on_dry_run_draft: Callable[[DryRunDraft], None] | None = None,
         on_event: Callable[[str], None] | None = None,
+        on_frame: Callable[[bytes], None] | None = None,
         stop_event: threading.Event | None = None,
     ) -> None:
         self.db = db
@@ -136,7 +137,18 @@ class WellfoundAgent:
         self.filter_relevant_only = filter_relevant_only
         self.on_dry_run_draft = on_dry_run_draft
         self.on_event = on_event
+        self.on_frame = on_frame
         self.stop_event = stop_event
+
+    def _capture_frame(self, page: Page) -> None:
+        """Capture lightweight JPEG frame of the active Chromium page for live UI streaming."""
+        if self.on_frame is None:
+            return
+        try:
+            data = page.screenshot(type="jpeg", quality=68, full_page=False, timeout=2500)
+            self.on_frame(data)
+        except Exception:
+            pass
 
     def _emit(self, message: str, level: int = logging.INFO) -> None:
         logger.log(level, "%s", message)
@@ -155,6 +167,7 @@ class WellfoundAgent:
             return playwright.chromium.launch_persistent_context(
                 user_data_dir=self.profile_dir,
                 headless=headless,
+                slow_mo=80,
                 viewport=VIEWPORT,
                 user_agent=USER_AGENT,
                 locale="en-IN",
@@ -162,6 +175,7 @@ class WellfoundAgent:
                 args=[
                     "--disable-blink-features=AutomationControlled",
                     "--no-sandbox",
+                    "--start-maximized",
                 ],
             )
         except Exception as exc:
@@ -763,6 +777,7 @@ class WellfoundAgent:
             close_btn = self._first_visible(
                 page,
                 [
+                    'button:has-text("Back to jobs")',
                     '[data-test="JobApplication-Modal"] [data-test*="close" i]',
                     '[data-test="JobApplication-Modal"] button:has-text("Cancel")',
                     '.ReactModal__Content[role="dialog"] [data-test="closeButton"]',
@@ -828,13 +843,15 @@ class WellfoundAgent:
             if overlay_gone and modal is None:
                 return True
 
-            # Check for explicit Applied button state or confirmation toast
+            # Check for explicit Applied button state, post-submit confirmation modal, or toast
             applied_el = self._first_visible(
                 page,
                 [
                     'button:has-text("Applied")',
+                    'button:has-text("Back to jobs")',
+                    'button:has-text("Undo")',
                     '[role="status"]:has-text("Applied")',
-                    'text=/application sent|thank you for applying|you have applied/i',
+                    'text=/you applied to|your application to .* will be sent|application sent|thank you for applying|you have applied/i',
                 ],
                 timeout_ms=200,
             )
@@ -1261,6 +1278,7 @@ class WellfoundAgent:
         model_used = self.pitch_generator.config.model
 
         if pre_block_reason is None:
+            self._capture_frame(page)
             fit = self.pitch_generator.analyze_role_fit(role_context)
             self._emit(
                 f"Fit {fit.score}/100 ({fit.verdict}) for {role_context.role_title} @ "
@@ -1279,6 +1297,20 @@ class WellfoundAgent:
                         model_used = result.model_used
                     else:
                         question_text = field.prompt_summary()
+                        learned = self.db.find_learned_qa(question_text)
+                        if learned and (
+                            learned.get("source") == "user"
+                            or len(str(learned.get("answer", ""))) <= max_chars
+                        ):
+                            ans_text = str(learned["answer"])[:max_chars].strip()
+                            self.db.increment_learned_qa_usage(int(learned["id"]))
+                            screening_answers[question_text] = ans_text
+                            self._emit(
+                                f"Reused learned QA ({learned.get('source')}) for: {question_text[:60]}"
+                            )
+                            self._fill_textarea_native(page, loc, ans_text)
+                            continue
+
                         result = self.pitch_generator.answer_screening_question(
                             question_text=question_text,
                             role_context=role_context,
@@ -1286,6 +1318,7 @@ class WellfoundAgent:
                         )
                         screening_answers[question_text] = result.pitch
                         model_used = result.model_used
+                        self.db.upsert_learned_qa(question_text, result.pitch, source="llm")
 
                     self._fill_textarea_native(page, loc, result.pitch)
             except PitchGenerationError as exc:
@@ -1307,6 +1340,7 @@ class WellfoundAgent:
                 return False
 
             self._handle_standard_prompts(active_modal)
+            self._capture_frame(page)
 
         submit_btn, blocking_reason = self._check_submit_readiness(page, active_modal)
         if pre_block_reason is not None:
@@ -1369,6 +1403,7 @@ class WellfoundAgent:
 
         submit_btn.click(timeout=4000)
         confirmed = self._confirm_submission(page, timeout_seconds=8.0)
+        self._capture_frame(page)
         if not confirmed:
             shot_path = self._save_debug_screenshot(
                 page, role_context.company_name, role_context.role_title
@@ -1430,12 +1465,18 @@ class WellfoundAgent:
             return
 
         # Fast pre-flight LLM check so slow/misconfigured endpoints surface immediately
-        if not self.pitch_generator.allow_fallback:
-            ok, msg, _ = self.pitch_generator.health_check(timeout_seconds=12.0)
-            if not ok:
-                self._emit(f"LLM preflight check warning: {msg}", level=logging.WARNING)
-            else:
-                self._emit(f"LLM ready: {msg}")
+        ok, msg, _ = self.pitch_generator.health_check(timeout_seconds=10.0)
+        if ok:
+            self._emit(f"LLM ready: {msg}")
+        elif self.pitch_generator.allow_fallback:
+            if any(code in msg for code in ("401", "402", "403")):
+                self.pitch_generator._auth_failed = True
+            self._emit(
+                f"LLM unavailable ({msg}); running cleanly with grounded resume-module fallback.",
+                level=logging.WARNING,
+            )
+        else:
+            self._emit(f"LLM preflight check warning: {msg}", level=logging.WARNING)
 
         session_applied = 0
         self._emit(
@@ -1466,6 +1507,7 @@ class WellfoundAgent:
                         self._emit(f"Navigating to search page {page_num}: {current_url}")
                         page.goto(current_url, wait_until="domcontentloaded", timeout=45000)
                         page.wait_for_timeout(2000)
+                        self._capture_frame(page)
 
                         # Scroll through lazy-loaded cards on the current page
                         for _ in range(5):

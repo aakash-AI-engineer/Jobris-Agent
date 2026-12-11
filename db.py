@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -81,6 +82,22 @@ class DatabaseManager:
                 """
                 CREATE INDEX IF NOT EXISTS idx_manual_review_company_norm
                 ON manual_review (LOWER(TRIM(company)));
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS learned_qa (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    question_norm TEXT UNIQUE NOT NULL,
+                    question_raw TEXT NOT NULL,
+                    field_type TEXT NOT NULL DEFAULT 'textarea',
+                    answer_used TEXT NOT NULL DEFAULT '',
+                    source TEXT NOT NULL DEFAULT 'llm',
+                    role_context_sample TEXT NOT NULL DEFAULT '',
+                    times_used INTEGER NOT NULL DEFAULT 1,
+                    user_approved INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -250,13 +267,195 @@ class DatabaseManager:
                 "SELECT COUNT(DISTINCT LOWER(TRIM(company))) AS cnt "
                 "FROM applied_jobs WHERE status = 'applied';"
             ).fetchone()["cnt"]
+            learned_total = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM learned_qa;"
+            ).fetchone()["cnt"]
+            learned_user = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM learned_qa WHERE source = 'user' OR user_approved = 1;"
+            ).fetchone()["cnt"]
         return {
             "applied_total": int(applied_total),
             "applied_today": self.get_today_applied_count(),
             "companies_applied": int(companies_applied),
             "dry_run_total": int(dry_run_total),
             "manual_review_total": int(manual_total),
+            "learned_qa_total": int(learned_total),
+            "learned_user_total": int(learned_user),
         }
+
+    def get_daily_activity(self, days: int = 7) -> list[dict[str, Any]]:
+        """Return per-day counts for the past N local days ending today."""
+        now_local = datetime.now().astimezone()
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT status, applied_at FROM applied_jobs;"
+            ).fetchall()
+
+        counts_by_date: dict[str, dict[str, int]] = {}
+        for row in rows:
+            date_part = str(row["applied_at"] or "")[:10]
+            if not date_part:
+                continue
+            bucket = counts_by_date.setdefault(date_part, {"applied": 0, "dry_run": 0})
+            if row["status"] == "applied":
+                bucket["applied"] += 1
+            elif row["status"] == "dry_run":
+                bucket["dry_run"] += 1
+
+        series: list[dict[str, Any]] = []
+        for offset in range(days - 1, -1, -1):
+            day = now_local - timedelta(days=offset)
+            date_str = day.strftime("%Y-%m-%d")
+            label = "Today" if offset == 0 else day.strftime("%a")
+            bucket = counts_by_date.get(date_str, {"applied": 0, "dry_run": 0})
+            series.append(
+                {
+                    "date": date_str,
+                    "label": label,
+                    "applied": bucket["applied"],
+                    "dry_run": bucket["dry_run"],
+                    "total": bucket["applied"] + bucket["dry_run"],
+                    "is_today": offset == 0,
+                }
+            )
+        return series
+
+    @staticmethod
+    def normalize_question_key(question: str) -> str:
+        """Canonical normalized key for matching screening questions."""
+        cleaned = re.sub(r"[^a-z0-9\s]", " ", (question or "").lower())
+        return " ".join(cleaned.split())[:220]
+
+    @staticmethod
+    def _question_tokens(question: str) -> set[str]:
+        stop = {
+            "the", "a", "an", "to", "for", "of", "in", "on", "with", "and", "or",
+            "is", "are", "you", "your", "do", "have", "please", "what", "why", "how",
+        }
+        norm = DatabaseManager.normalize_question_key(question)
+        return {tok for tok in norm.split() if len(tok) > 1 and tok not in stop}
+
+    def upsert_learned_qa(
+        self,
+        question_raw: str,
+        answer: str,
+        source: str = "llm",
+    ) -> dict[str, Any]:
+        """Store or update a learned Q&A rule; preserves user-verified answers over LLM updates."""
+        q_raw = " ".join((question_raw or "").strip().split())
+        q_norm = self.normalize_question_key(q_raw)
+        ans = (answer or "").strip()
+        if not q_norm or not ans:
+            return {"ok": False, "error": "Question and answer must be non-empty."}
+
+        now = self._now_iso()
+        user_approved = 1 if source == "user" else 0
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT id, source, user_approved, times_used FROM learned_qa WHERE question_norm = ? LIMIT 1;",
+                (q_norm,),
+            ).fetchone()
+            if existing:
+                is_user = existing["source"] == "user" or int(existing["user_approved"] or 0) == 1
+                if is_user and source != "user":
+                    conn.execute(
+                        "UPDATE learned_qa SET times_used = times_used + 1, updated_at = ? WHERE id = ?;",
+                        (now, existing["id"]),
+                    )
+                else:
+                    conn.execute(
+                        """
+                        UPDATE learned_qa
+                        SET question_raw = ?, answer_used = ?, source = ?,
+                            user_approved = ?, times_used = times_used + 1, updated_at = ?
+                        WHERE id = ?;
+                        """,
+                        (q_raw, ans, source, user_approved, now, existing["id"]),
+                    )
+                row_id = int(existing["id"])
+            else:
+                cur = conn.execute(
+                    """
+                    INSERT INTO learned_qa (
+                        question_norm, question_raw, field_type, answer_used,
+                        source, role_context_sample, times_used, user_approved, updated_at
+                    )
+                    VALUES (?, ?, 'textarea', ?, ?, '', 1, ?, ?);
+                    """,
+                    (q_norm, q_raw, ans, source, user_approved, now),
+                )
+                row_id = int(cur.lastrowid or 0)
+        return {"ok": True, "id": row_id, "question_key": q_norm, "source": source}
+
+    @staticmethod
+    def _row_to_qa_dict(row: sqlite3.Row) -> dict[str, Any]:
+        d = dict(row)
+        d["answer"] = d.get("answer_used", "")
+        d["question_key"] = d.get("question_norm", "")
+        return d
+
+    def find_learned_qa(self, question_raw: str) -> dict[str, Any] | None:
+        """Find exact or high-overlap learned Q&A rule, preferring user-verified answers."""
+        q_norm = self.normalize_question_key(question_raw)
+        if not q_norm:
+            return None
+        with self._connect() as conn:
+            exact = conn.execute(
+                "SELECT * FROM learned_qa WHERE question_norm = ? LIMIT 1;",
+                (q_norm,),
+            ).fetchone()
+            if exact:
+                return self._row_to_qa_dict(exact)
+
+            target_tokens = self._question_tokens(question_raw)
+            if len(target_tokens) < 2:
+                return None
+
+            rows = conn.execute(
+                "SELECT * FROM learned_qa ORDER BY CASE WHEN source = 'user' OR user_approved = 1 THEN 0 ELSE 1 END, times_used DESC;"
+            ).fetchall()
+
+        best_row: dict[str, Any] | None = None
+        best_score = 0.0
+        for row in rows:
+            cand_tokens = self._question_tokens(row["question_raw"])
+            if not cand_tokens:
+                continue
+            union = target_tokens | cand_tokens
+            score = len(target_tokens & cand_tokens) / len(union) if union else 0.0
+            if row["source"] == "user" or int(row["user_approved"] or 0) == 1:
+                score += 0.05
+            if score >= 0.78 and score > best_score:
+                best_score = score
+                best_row = self._row_to_qa_dict(row)
+        return best_row
+
+    def increment_learned_qa_usage(self, qa_id: int) -> None:
+        """Record reuse of a learned answer."""
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE learned_qa SET times_used = times_used + 1, updated_at = ? WHERE id = ?;",
+                (self._now_iso(), qa_id),
+            )
+
+    def get_learned_qa_list(self, limit: int = 120) -> list[dict[str, Any]]:
+        """Return learned Q&A pairs ordered by user-verified first, then usage count."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, question_norm, question_raw, answer_used, source, times_used, user_approved, updated_at
+                FROM learned_qa
+                ORDER BY CASE WHEN source = 'user' OR user_approved = 1 THEN 0 ELSE 1 END, times_used DESC, id DESC
+                LIMIT ?;
+                """,
+                (limit,),
+            ).fetchall()
+        return [self._row_to_qa_dict(r) for r in rows]
+
+    def delete_learned_qa(self, qa_id: int) -> None:
+        """Delete a learned Q&A rule by ID."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM learned_qa WHERE id = ?;", (qa_id,))
 
     def get_recent_applied(self, limit: int = 100) -> list[dict[str, Any]]:
         """Return recent applied and dry-run job records for dashboard inspection."""
@@ -358,13 +557,15 @@ class DatabaseManager:
             conn.execute("DELETE FROM manual_review WHERE job_url = ?;", (job_url,))
 
     def clear_retryable_manual_review(self) -> int:
-        """Delete llm_unavailable and location-broad entries from manual_review for retry."""
+        """Delete llm_unavailable, submit_unconfirmed, and location-broad entries for retry."""
         with self._connect() as conn:
             cur = conn.execute(
                 """
                 DELETE FROM manual_review
                 WHERE reason = 'llm_unavailable'
-                   OR reason LIKE '%primary location is too broad%';
+                   OR reason = 'submit_unconfirmed'
+                   OR reason LIKE '%primary location is too broad%'
+                   OR reason LIKE '%profile location is too broad%';
                 """
             )
             return int(cur.rowcount or 0)

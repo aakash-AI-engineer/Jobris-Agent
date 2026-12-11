@@ -1,259 +1,1123 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="emerald">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Jobris · Agent Ambo for Wellfound</title>
-  <meta name="description" content="Jobris — a grounded, resume-aware auto-apply agent for Wellfound AI/ML roles." />
+  <title>Jobris · Agentic Auto-Apply Command Center</title>
+  <meta name="description" content="Jobris autonomous AI job application command center with live browser streaming and self-learning Q&A memory." />
   <style>
     :root {
-      --bg: #070a12; --glass: rgba(22, 30, 48, 0.55); --border: rgba(148, 163, 184, 0.16);
-      --text: #e6edf7; --muted: #93a4be; --accent: #818cf8; --green: #34d399; --amber: #fbbf24; --red: #f87171; --blue: #38bdf8;
+      --bg: #080c0b;
+      --rail: #0b100f;
+      --surface: #111615;
+      --surface-2: #161d1b;
+      --surface-3: #1c2522;
+      --border: #222c29;
+      --border-hi: #2e3d38;
+      --text: #f3f7f5;
+      --text-soft: #9ca8a3;
+      --muted: #6e7b76;
+      --accent: #00d27a;
+      --accent-2: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.22);
+      --accent-soft: rgba(16, 185, 129, 0.12);
+      --amber: #f5b942;
+      --amber-glow: rgba(245, 185, 66, 0.16);
+      --rose: #ff5d6c;
+      --rose-glow: rgba(255, 93, 108, 0.18);
+      --blue: #38bdf8;
     }
+    html[data-theme="sapphire"] {
+      --bg: #070b14;
+      --rail: #0a101d;
+      --surface: #0f172a;
+      --surface-2: #152038;
+      --surface-3: #1b2946;
+      --border: #1e2d4a;
+      --border-hi: #2d426b;
+      --accent: #38bdf8;
+      --accent-2: #0ea5e9;
+      --accent-glow: rgba(56, 189, 248, 0.22);
+      --accent-soft: rgba(56, 189, 248, 0.12);
+    }
+    html[data-theme="amethyst"] {
+      --bg: #0b0812;
+      --rail: #100b1b;
+      --surface: #151022;
+      --surface-2: #1c152e;
+      --surface-3: #251c3d;
+      --border: #2a2042;
+      --border-hi: #3b2d5c;
+      --accent: #c084fc;
+      --accent-2: #a855f7;
+      --accent-glow: rgba(192, 132, 252, 0.22);
+      --accent-soft: rgba(192, 132, 252, 0.12);
+    }
+
     * { box-sizing: border-box; }
     body {
-      margin: 0; min-height: 100vh; color: var(--text); line-height: 1.5;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background:
-        radial-gradient(900px 500px at 10% -10%, rgba(99, 102, 241, 0.28), transparent 60%),
-        radial-gradient(800px 500px at 110% 10%, rgba(56, 189, 248, 0.18), transparent 60%),
-        var(--bg);
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
     }
-    a { color: var(--blue); text-decoration: none; }
+    a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
-    header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 22px; }
-    h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
-    h1 span { color: var(--accent); }
-    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
-    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--glass); font-size: 0.82rem; backdrop-filter: blur(12px); }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px currentColor; }
-    .dot.live { background: var(--green); } .dot.off { background: var(--red); }
-    .card { background: var(--glass); border: 1px solid var(--border); border-radius: 16px; padding: 18px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-    .card h2 { margin: 0 0 12px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
-    .grid { display: grid; gap: 16px; }
-    .stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 16px; }
-    .stat .v { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .stat .l { color: var(--muted); font-size: 0.8rem; }
-    .main { grid-template-columns: 1.1fr 1fr; }
-    @media (max-width: 880px) { .main { grid-template-columns: 1fr; } }
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
-    label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
-    input { background: rgba(2, 6, 23, 0.6); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; width: 100px; }
-    button { cursor: pointer; border: 1px solid var(--border); background: rgba(129, 140, 248, 0.16); color: var(--text); padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 0.85rem; }
-    button:hover:not(:disabled) { background: rgba(129, 140, 248, 0.32); }
-    button.primary { background: var(--accent); color: #0b0f19; border-color: transparent; }
-    button.danger { background: rgba(248, 113, 113, 0.18); }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    pre.log { margin: 0; max-height: 300px; overflow: auto; font: 0.76rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1; background: rgba(2, 6, 23, 0.6); border-radius: 10px; padding: 12px; white-space: pre-wrap; }
-    .list { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow: auto; }
-    .item { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: rgba(2, 6, 23, 0.35); }
-    .item .t { font-weight: 600; font-size: 0.9rem; }
-    .item .m { color: var(--muted); font-size: 0.76rem; word-break: break-all; }
-    .item .b { font-size: 0.83rem; margin-top: 8px; white-space: pre-wrap; }
-    .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
-    .badge.applied { color: var(--green); } .badge.dry_run { color: var(--blue); } .badge.blocked { color: var(--amber); }
-    .row { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-    .tabs button { padding: 6px 12px; font-size: 0.8rem; background: transparent; }
-    .tabs button.on { background: rgba(129, 140, 248, 0.28); }
-    .feat { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 16px; }
-    .feat p { margin: 0; color: var(--muted); font-size: 0.85rem; }
-    .feat h3 { margin: 0 0 6px; font-size: 0.95rem; }
-    .banner { margin-bottom: 16px; font-size: 0.85rem; color: var(--muted); }
-    .banner code { color: var(--text); }
-    footer { margin-top: 26px; color: var(--muted); font-size: 0.78rem; text-align: center; }
+
+    /* Left Slim Icon Rail */
+    .left-rail {
+      width: 58px;
+      background: var(--rail);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      gap: 14px;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 60;
+    }
+    .rail-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      display: grid; place-items: center;
+      color: var(--accent); font-weight: 900; font-size: 18px;
+      background: var(--accent-soft); border: 1px solid var(--accent-glow);
+      margin-bottom: 6px;
+    }
+    .rail-btn {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: grid; place-items: center; cursor: pointer;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-soft); font-size: 16px; transition: all .15s ease;
+    }
+    .rail-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .rail-btn.primary {
+      background: var(--accent); color: #041c12; font-weight: 800;
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+    .rail-btn.active {
+      background: var(--accent-soft); color: var(--accent); border-color: var(--accent-glow);
+    }
+
+    .main-shell {
+      flex: 1;
+      margin-left: 58px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-word {
+      display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem;
+    }
+    .brand-check {
+      width: 24px; height: 24px; border-radius: 7px;
+      background: var(--accent-soft); color: var(--accent);
+      display: grid; place-items: center; font-weight: 900; font-size: 13px;
+    }
+    .top-pill-cluster {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 999px;
+    }
+    .conn-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 0.78rem; font-weight: 600; color: var(--text-soft); padding: 2px 6px;
+    }
+    .icon-chip {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: grid; place-items: center; border: none; background: transparent;
+      color: var(--text-soft); cursor: pointer; font-size: 14px;
+    }
+    .icon-chip:hover, .icon-chip.active { background: var(--surface-3); color: var(--accent); }
+    .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .theme-select {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-soft);
+      border-radius: 999px; padding: 6px 12px; font-size: 0.78rem; cursor: pointer;
+    }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, #f472b6, #ec4899);
+      color: #fff; font-weight: 800; font-size: 0.8rem;
+      display: grid; place-items: center; letter-spacing: 0.03em;
+    }
+
+    /* Centered Navigation Pills */
+    .nav-tabs-wrap {
+      display: flex; justify-content: center; padding: 4px 20px 18px;
+    }
+    .nav-tabs {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 5px; border-radius: 14px;
+    }
+    .nav-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-radius: 10px; border: none; background: transparent;
+      color: var(--text-soft); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: all .15s ease;
+    }
+    .nav-tab:hover { color: var(--text); background: var(--surface-2); }
+    .nav-tab.active {
+      background: var(--surface-3); color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-hi);
+    }
+    .tab-badge {
+      padding: 1px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+      background: var(--accent); color: #041d12;
+    }
+    .tab-badge.amber { background: var(--amber); color: #1f1402; }
+    .tab-badge.purple { background: #a855f7; color: #fff; }
+
+    /* Main Content Container */
+    .container {
+      width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 24px 48px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn .18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .offline-banner {
+      display: none;
+      margin-bottom: 16px; padding: 12px 18px; border-radius: 14px;
+      background: rgba(245, 185, 66, 0.08); border: 1px solid rgba(245, 185, 66, 0.3);
+      font-size: 0.83rem; color: var(--text-soft);
+      align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .offline-banner.show { display: flex; }
+
+    /* Hero Bento Card */
+    .hero-card {
+      position: relative; overflow: hidden;
+      background:
+        radial-gradient(540px circle at 92% 4%, var(--accent-glow), transparent 64%),
+        var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 30px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 28px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 860px) { .hero-card { grid-template-columns: 1fr; } }
+
+    .eyebrow {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px;
+    }
+    .hero-role {
+      font-size: 2.05rem; font-weight: 800; letter-spacing: -0.025em;
+      margin: 0; line-height: 1.15;
+    }
+    .hero-loc {
+      font-size: 1.25rem; color: var(--muted); font-weight: 600; margin-top: 2px; margin-bottom: 18px;
+    }
+    .live-status-row {
+      display: flex; align-items: center; gap: 9px; font-size: 0.88rem; font-weight: 600;
+    }
+    .pulse-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .pulse-dot.idle { background: var(--muted); box-shadow: none; }
+    .pulse-dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .pulse-dot.running { animation: pulse 1.4s infinite; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+    .hero-sub { font-size: 0.82rem; color: var(--text-soft); margin: 4px 0 10px; }
+    .hero-meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 18px; }
+    .hero-meta strong { color: var(--text); }
+
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn-emerald {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #032114; font-weight: 800; font-size: 0.86rem;
+      border: none; border-radius: 999px; padding: 11px 22px; cursor: pointer;
+      box-shadow: 0 6px 24px var(--accent-glow); transition: transform .12s ease, opacity .15s;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-emerald:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-emerald:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.83rem;
+      border: 1px solid var(--border-hi); border-radius: 999px; padding: 10px 18px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-3); }
+    .btn-danger-pill {
+      background: rgba(255, 93, 108, 0.14); color: var(--rose); font-weight: 700; font-size: 0.83rem;
+      border: 1px solid rgba(255, 93, 108, 0.35); border-radius: 999px; padding: 10px 18px; cursor: pointer;
+    }
+    .btn-danger-pill:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Hero Right Column: Giant Stat + 7-day Capsule Bar Chart */
+    .hero-right { display: flex; flex-direction: column; justify-content: space-between; }
+    .giant-num {
+      font-size: 4.1rem; font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; margin: 0;
+    }
+    .giant-label { font-size: 1rem; font-weight: 700; margin-top: 6px; }
+    .giant-sub { font-size: 0.8rem; color: var(--text-soft); margin-top: 3px; }
+    .giant-sub strong { color: var(--text); }
+
+    .capsule-chart {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px;
+      align-items: end; margin-top: 22px; padding-top: 8px;
+    }
+    .cap-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .cap-val { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+    .cap-val.today { color: var(--accent); font-weight: 800; }
+    .cap-track {
+      width: 24px; height: 74px; display: flex; align-items: flex-end; justify-content: center;
+    }
+    .cap-bar {
+      width: 22px; border-radius: 5px; background: #2c3533;
+      min-height: 4px; transition: height .3s ease;
+    }
+    .cap-bar.today {
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+    .cap-day { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+    .cap-day.today { color: var(--text); font-weight: 800; }
+    .week-summary { font-size: 0.74rem; color: var(--muted); margin-top: 10px; }
+    .week-summary strong { color: var(--text); }
+
+    /* Progress Strip Card */
+    .progress-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px; margin-bottom: 18px;
+    }
+    .progress-head {
+      display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .progress-head h3 { margin: 0; font-size: 0.94rem; font-weight: 700; }
+    .progress-head span { font-size: 0.78rem; color: var(--muted); }
+    .stage-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+    }
+    @media (max-width: 780px) { .stage-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stage-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; cursor: pointer;
+      position: relative; overflow: hidden; transition: border-color .15s;
+    }
+    .stage-box:hover { border-color: var(--border-hi); }
+    .stage-box.lit {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.08), var(--surface-2));
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .stage-num { font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
+    .stage-lbl { font-size: 0.74rem; color: var(--text-soft); margin-top: 4px; }
+    .stage-line {
+      height: 2px; background: var(--border); margin-top: 12px; border-radius: 2px;
+    }
+    .stage-box.lit .stage-line { background: var(--accent); }
+
+    /* Bottom Action Bento Cards */
+    .bottom-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px;
+    }
+    @media (max-width: 820px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+    .action-card {
+      border-radius: 16px; padding: 22px 24px;
+      border: 1px solid var(--border); position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .action-card.amber {
+      background: radial-gradient(420px circle at 20% 0%, var(--amber-glow), transparent 60%), var(--surface);
+      border-color: rgba(245, 185, 66, 0.28);
+    }
+    .action-card.rose {
+      background: radial-gradient(420px circle at 20% 0%, var(--rose-glow), transparent 60%), var(--surface);
+      border-color: rgba(255, 93, 108, 0.28);
+    }
+    .pill-tag {
+      display: inline-block; padding: 3px 10px; border-radius: 6px;
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+      margin-bottom: 14px; width: fit-content;
+    }
+    .pill-tag.amber { background: rgba(245, 185, 66, 0.16); color: var(--amber); }
+    .pill-tag.rose { background: rgba(255, 93, 108, 0.16); color: var(--rose); }
+
+    .big-callout { font-size: 2.3rem; font-weight: 800; line-height: 1.05; margin: 0 0 6px; }
+    .card-desc { font-size: 0.85rem; color: var(--text-soft); margin: 0 0 14px; }
+
+    .mini-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .mini-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--text-soft); cursor: pointer;
+    }
+    .mini-row:hover { border-color: var(--border-hi); color: var(--text); }
+
+    .btn-amber {
+      background: var(--amber); color: #1b1200; font-weight: 800; font-size: 0.84rem;
+      border: none; border-radius: 999px; padding: 10px 18px; cursor: pointer; width: fit-content;
+    }
+    .btn-rose {
+      background: var(--rose); color: #fff; font-weight: 800; font-size: 0.84rem;
+      border: none; border-radius: 999px; padding: 10px 18px; cursor: pointer; width: fit-content;
+    }
+
+    /* Live Feed & Generic Cards */
+    .panel-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px 22px; margin-bottom: 18px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .panel-head h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+
+    .console-box {
+      background: #050807; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-family: "Cascadia Code", Consolas, monospace; font-size: 0.78rem;
+      color: #b7c7c0; height: 260px; overflow-y: auto; white-space: pre-wrap; line-height: 1.5;
+    }
+    .table-wrap { overflow-x: auto; max-height: 460px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th {
+      text-align: left; padding: 10px 12px; font-size: 0.72rem; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: var(--surface);
+    }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px;
+    }
+    label { display: block; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+    input, select, textarea {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border-hi);
+      color: var(--text); border-radius: 10px; padding: 9px 12px; font-size: 0.85rem; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    .check-row {
+      display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-soft);
+      margin-bottom: 12px; cursor: pointer;
+    }
+    .check-row input { width: auto; }
+
+    .cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cat-pill {
+      padding: 5px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-soft); cursor: pointer;
+    }
+    .cat-pill.active { background: var(--accent); color: #041d12; border-color: var(--accent); }
+    .msg-status { font-size: 0.8rem; color: var(--accent); margin-top: 8px; min-height: 18px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div>
-        <h1>Jobris <span>·</span> Agent Ambo</h1>
-        <div class="sub">Resume-grounded auto-apply agent for Wellfound AI/ML roles</div>
+  <!-- Slim Left Rail -->
+  <aside class="left-rail">
+    <div class="rail-logo" title="Jobris Autonomous Agent">J</div>
+    <button class="rail-btn primary" title="Launch Live 50-App Run" onclick="launchLive50()">+</button>
+    <button class="rail-btn active" id="rail-overview" title="Overview" onclick="switchTab('overview')">⊞</button>
+    <button class="rail-btn" id="rail-applied" title="Applied Jobs" onclick="switchTab('applied')">✓</button>
+    <button class="rail-btn" id="rail-review" title="To Do & Review" onclick="switchTab('review')">!</button>
+    <button class="rail-btn" id="rail-brain" title="Relearning Brain" onclick="switchTab('brain')">🧠</button>
+    <button class="rail-btn" id="rail-settings" title="Console & Settings" onclick="switchTab('settings')">⚙</button>
+  </aside>
+
+  <div class="main-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-word">
+        <span class="brand-check">✔</span>
+        <span>Jobris</span>
       </div>
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <span class="pill"><span id="dot" class="dot"></span><span id="conn">Connecting…</span></span>
-        <span class="pill" id="llm-pill">LLM: —</span>
+      <div class="top-pill-cluster">
+        <span class="conn-pill"><span id="connDot" class="pulse-dot idle"></span><span id="connText">Connecting...</span></span>
+        <button class="icon-chip active" title="Overview" onclick="switchTab('overview')">◎</button>
+        <button class="icon-chip" title="Applied" onclick="switchTab('applied')">💼</button>
+        <button class="icon-chip" title="Live Console" onclick="switchTab('settings')">⌘</button>
+        <button class="icon-chip" title="Relearning Brain" onclick="switchTab('brain')">⚡</button>
+      </div>
+      <div class="top-right">
+        <select id="themeSelect" class="theme-select" onchange="setTheme(this.value)">
+          <option value="emerald">Theme: Obsidian Emerald</option>
+          <option value="sapphire">Theme: Midnight Sapphire</option>
+          <option value="amethyst">Theme: Amethyst Pulse</option>
+        </select>
+        <div class="avatar" title="Aakash">AK</div>
       </div>
     </header>
 
-    <div class="card banner" id="banner" hidden>
-      <strong style="color:var(--amber);">Demo / Overview mode.</strong>
-      The local engine isn't reachable at <code>http://127.0.0.1:8765</code>. Run <code>start_jobris.bat</code>
-      (or <code>python main.py --ui</code>) on your machine and this page connects automatically. Sample data is shown below.
-    </div>
+    <!-- Centered Pill Tabs -->
+    <nav class="nav-tabs-wrap">
+      <div class="nav-tabs">
+        <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview')">🏠 Overview</button>
+        <button class="nav-tab" data-tab="applied" onclick="switchTab('applied')">💼 Applied <span class="tab-badge" id="badgeApplied">0</span></button>
+        <button class="nav-tab" data-tab="review" onclick="switchTab('review')">📝 To Do <span class="tab-badge amber" id="badgeReview">0</span></button>
+        <button class="nav-tab" data-tab="brain" onclick="switchTab('brain')">🧠 Relearning <span class="tab-badge purple" id="badgeBrain">0</span></button>
+        <button class="nav-tab" data-tab="settings" onclick="switchTab('settings')">⚙ Console & Config</button>
+      </div>
+    </nav>
 
-    <section class="grid stats">
-      <div class="card stat"><div class="v" id="s-today">0</div><div class="l">Applied today / <span id="s-cap">25</span> cap</div></div>
-      <div class="card stat"><div class="v" id="s-total">0</div><div class="l">Total applied</div></div>
-      <div class="card stat"><div class="v" id="s-companies">0</div><div class="l">Companies reached</div></div>
-      <div class="card stat"><div class="v" id="s-dry">0</div><div class="l">Dry-run drafts</div></div>
-      <div class="card stat"><div class="v" id="s-manual">0</div><div class="l">Manual review</div></div>
-    </section>
+    <main class="container">
+      <div id="offlineBanner" class="offline-banner">
+        <div>
+          <strong style="color:var(--amber);">Preview Mode · Local Engine Offline.</strong>
+          Start <code>start_jobris.bat</code> (or <code>python main.py --ui</code>) on your PC to stream live Wellfound automation & SQLite telemetry.
+        </div>
+        <button class="btn-ghost" style="padding:6px 14px;font-size:0.78rem;" onclick="switchTab('settings')">Configure Engine URL</button>
+      </div>
 
-    <section class="grid main">
-      <div class="grid">
-        <div class="card">
-          <h2>Control · <span id="status" style="color:var(--text); text-transform:none; letter-spacing:0;">Idle</span></h2>
-          <div class="controls">
-            <div><label for="cap">Daily cap</label><input id="cap" type="number" min="1" max="50" value="25" /></div>
-            <div><label for="pages">Pages / search</label><input id="pages" type="number" min="1" max="10" value="2" /></div>
-            <button data-mode="login">Open Login</button>
-            <button data-mode="dry_run" class="primary">Dry Run</button>
-            <button data-mode="run">Live Apply</button>
-            <button id="stop" class="danger">Stop</button>
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="hero-card">
+          <div>
+            <div class="eyebrow">JOBRIS AUTONOMOUS REPORT</div>
+            <h1 class="hero-role">AI Or ML Engineer</h1>
+            <div class="hero-loc">Bengaluru · Remote & Hybrid</div>
+
+            <div class="live-status-row">
+              <span id="heroDot" class="pulse-dot idle"></span>
+              <span id="heroStatus">Ready · Target 50 live applications</span>
+            </div>
+            <div class="hero-sub">Jobris operates visibly in Chromium and streams live to your Command Center.</div>
+            <div class="hero-meta">
+              Engine <strong id="heroModel">gemini-3.5-flash-lite</strong> · Target Cap <strong><span id="heroCap">50</span>/day</strong> · Companies <strong><span id="heroCompanies">0</span></strong>
+            </div>
+
+            <div class="cta-row">
+              <button id="btnLive50" class="btn-emerald" onclick="launchLive50()">Launch Live 50-App Run →</button>
+              <button class="btn-ghost" onclick="switchTab('brain')">🧠 Teach Answers</button>
+              <button id="btnStopHero" class="btn-danger-pill" onclick="stopAgent()" disabled>■ Stop</button>
+            </div>
+            <div id="heroActionMsg" class="msg-status"></div>
           </div>
-          <div id="ctl-msg" class="sub" style="min-height:1.4em; margin-top:8px;"></div>
-        </div>
-        <div class="card">
-          <h2>Live activity</h2>
-          <pre class="log" id="log">No activity yet.</pre>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="tabs">
-          <button data-tab="drafts" class="on">Session drafts</button>
-          <button data-tab="applied">Applied</button>
-          <button data-tab="manual">Manual review</button>
+          <div class="hero-right">
+            <div>
+              <div class="giant-num" id="heroGiantTotal">0</div>
+              <div class="giant-label">roles processed in pipeline</div>
+              <div class="giant-sub">
+                <strong id="heroAppliedCount">0</strong> confirmed submissions and <strong id="heroReviewCount">0</strong> queued · <strong id="heroTodayCount">0</strong> applied today.
+              </div>
+            </div>
+
+            <div>
+              <div id="capsuleChart" class="capsule-chart"></div>
+              <div class="week-summary"><strong id="weekTotal">0</strong> actions in the last 7 days</div>
+            </div>
+          </div>
         </div>
-        <div class="list" id="list"></div>
-      </div>
-    </section>
 
-    <section class="grid feat">
-      <div class="card"><h3>Role-fit scoring</h3><p>Every role is scored against the resume before drafting, surfacing matched requirements and honest gaps.</p></div>
-      <div class="card"><h3>Grounding guardrail</h3><p>Drafts with metrics or links not present in the resume are rejected and regenerated — no invented claims.</p></div>
-      <div class="card"><h3>Deterministic logistics</h3><p>Work authorization, relocation, links, compensation and notice questions are answered straight from the profile.</p></div>
-      <div class="card"><h3>Safe submission</h3><p>Daily and per-company caps, external ATS detection, and live submit verification with a manual review queue.</p></div>
-    </section>
+        <!-- 5-Stage Progress Strip -->
+        <div class="progress-card">
+          <div class="progress-head">
+            <h3>Your progress</h3>
+            <span id="progressSummaryText">Click any stage to inspect records or launch next action.</span>
+          </div>
+          <div class="stage-grid">
+            <div class="stage-box lit" onclick="switchTab('applied')">
+              <div class="stage-num" id="stApplied">0</div>
+              <div class="stage-lbl">Applied Live</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box lit" onclick="switchTab('applied')">
+              <div class="stage-num" id="stDrafts">0</div>
+              <div class="stage-lbl">AI Drafts</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box lit" onclick="switchTab('applied')">
+              <div class="stage-num" id="stCompanies">0</div>
+              <div class="stage-lbl">Companies</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box" id="stageReviewBox" onclick="switchTab('review')">
+              <div class="stage-num" id="stReview">0</div>
+              <div class="stage-lbl">To Do / Review</div>
+              <div class="stage-line"></div>
+            </div>
+            <div class="stage-box lit" onclick="switchTab('brain')">
+              <div class="stage-num" id="stLearned">0</div>
+              <div class="stage-lbl">Learned Q&A</div>
+              <div class="stage-line"></div>
+            </div>
+          </div>
+        </div>
 
-    <footer>Jobris v1.1 · The hosted page never stores API keys; all LLM config stays on your local engine.</footer>
+        <!-- Bottom 2 Action Cards -->
+        <div class="bottom-grid">
+          <div class="action-card amber">
+            <div>
+              <span class="pill-tag amber">TO DO</span>
+              <div class="big-callout" id="todoCount">0</div>
+              <p class="card-desc">blocked or unconfirmed items ready for review & one-click re-queue</p>
+              <div id="todoReasons" class="mini-list"></div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-amber" onclick="requeueRetryable()">Re-queue Retryable →</button>
+              <button class="btn-ghost" onclick="switchTab('review')">Inspect All</button>
+            </div>
+          </div>
+
+          <div class="action-card rose">
+            <div>
+              <span class="pill-tag rose">RELEARNING ENGINE</span>
+              <div class="big-callout" id="brainCallout">0</div>
+              <p class="card-desc">screening answers learned automatically & locked for zero-touch auto-apply</p>
+              <div id="brainPreviewList" class="mini-list"></div>
+            </div>
+            <button class="btn-rose" onclick="switchTab('brain')">Train & Edit Answers →</button>
+          </div>
+        </div>
+
+        <!-- Live Browser Viewport + Telemetry Ticker -->
+        <div class="bottom-grid">
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head">
+              <h3>👁️ Live Wellfound Browser View</h3>
+              <span id="liveFrameBadge" style="font-size:0.74rem; color:var(--accent); font-weight:600;">Waiting for stream...</span>
+            </div>
+            <div style="background:#050807; border:1px solid var(--border); border-radius:12px; overflow:hidden; height:220px; display:grid; place-items:center;">
+              <img id="liveViewportImg" alt="Live Wellfound Chromium Stream" style="width:100%; height:100%; object-fit:contain; display:none;" />
+              <div id="liveViewportPlaceholder" style="color:var(--muted); font-size:0.8rem; text-align:center; padding:16px;">
+                Live Chromium screen stream appears automatically here while Jobris applies.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head">
+              <h3>🖥️ Live Visual Browser Telemetry</h3>
+              <button class="btn-ghost" style="padding:5px 12px; font-size:0.76rem;" onclick="switchTab('settings')">Open Full Console</button>
+            </div>
+            <div id="miniConsole" class="console-box" style="height:220px;">Waiting for live run telemetry...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: APPLIED -->
+      <section id="tab-applied" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>💼 Applications & AI Pitches</h3>
+            <span style="color:var(--muted); font-size:0.82rem;">Showing latest confirmed applications and dry-run pitch previews</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Status</th><th>Role</th><th>Company</th><th>Pitch Excerpt</th><th>Timestamp</th></tr></thead>
+              <tbody id="appliedTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: MANUAL REVIEW / TO DO -->
+      <section id="tab-review" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>📝 Blocked & Manual Review Queue</h3>
+            <div style="display:flex; gap:8px;">
+              <button class="btn-amber" style="padding:7px 14px;" onclick="requeueRetryable()">↻ Re-queue Retryable</button>
+            </div>
+          </div>
+          <div id="reviewFilterPills" class="cat-pills" style="margin-bottom:14px;"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Role & Company</th><th>Category</th><th>Reason</th><th>Actions</th></tr></thead>
+              <tbody id="reviewTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: RELEARNING BRAIN -->
+      <section id="tab-brain" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>🧠 Self-Learning Q&A Memory (Answer Once → Reuse Forever)</h3>
+          </div>
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div>
+              <label for="qaQuestion">Screening Question / Prompt Pattern</label>
+              <input id="qaQuestion" placeholder="e.g., Why do you want to join this startup or what is your expected CTC?" />
+            </div>
+            <div>
+              <label for="qaAnswer">Golden Answer (Locked for Auto-Apply)</label>
+              <textarea id="qaAnswer" rows="3" placeholder="Enter your crisp, factual answer..."></textarea>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <button class="btn-emerald" style="padding:9px 18px;" onclick="saveLearnedQa()">Save & Lock Golden Answer</button>
+            <span id="qaMsg" class="msg-status" style="margin:0;"></span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>Saved & Auto-Learned Screening Answers</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Source</th><th>Question</th><th>Answer</th><th>Used</th><th>Action</th></tr></thead>
+              <tbody id="brainTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: CONSOLE & SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>🔗 Local Jobris Engine Connection</h3>
+            <span style="font-size:0.78rem; color:var(--muted);">Connect Netlify frontend to your running local Python agent</span>
+          </div>
+          <div class="form-grid" style="grid-template-columns: 1fr auto; align-items:end;">
+            <div>
+              <label for="engineUrlInput">Local Engine URL</label>
+              <input id="engineUrlInput" placeholder="http://127.0.0.1:8765" />
+            </div>
+            <button class="btn-emerald" style="padding:9px 18px;" onclick="saveEngineUrl()">Connect</button>
+          </div>
+        </div>
+
+        <div class="bottom-grid">
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head"><h3>🚀 Agent Run Settings</h3></div>
+            <div class="form-grid">
+              <div>
+                <label for="cfgMode">Execution Mode</label>
+                <select id="cfgMode">
+                  <option value="run">LIVE (Visible Chrome + Submit)</option>
+                  <option value="dry_run">DRY-RUN (Draft Only)</option>
+                  <option value="login">Login Browser Only</option>
+                </select>
+              </div>
+              <div>
+                <label for="cfgCap">Target Cap (Applications)</label>
+                <input id="cfgCap" type="number" min="1" max="100" value="50" />
+              </div>
+              <div>
+                <label for="cfgPages">Pages Per Search URL</label>
+                <input id="cfgPages" type="number" min="1" max="10" value="3" />
+              </div>
+            </div>
+            <label class="check-row">
+              <input id="cfgAllowFallback" type="checkbox" checked />
+              <span>Use grounded resume-module pitch fallback if Gemini/OpenRouter key is unavailable</span>
+            </label>
+            <div class="cta-row">
+              <button id="btnStartCustom" class="btn-emerald" style="padding:9px 18px;" onclick="startCustomRun()">▶ Start Agent</button>
+              <button id="btnStopCustom" class="btn-danger-pill" style="padding:9px 18px;" onclick="stopAgent()" disabled>■ Stop</button>
+            </div>
+            <div id="cfgRunMsg" class="msg-status"></div>
+          </div>
+
+          <div class="panel-card" style="margin-bottom:0;">
+            <div class="panel-head"><h3>✨ Gemini 3.x / LLM Engine</h3></div>
+            <div class="form-grid">
+              <div>
+                <label for="llmProvider">Provider</label>
+                <select id="llmProvider" onchange="onProviderChange()">
+                  <option value="gemini">Google Gemini</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="ollama">Local Ollama</option>
+                </select>
+              </div>
+              <div>
+                <label for="llmModel">Model</label>
+                <select id="llmModel">
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+                  <option value="openrouter/auto">openrouter/auto</option>
+                  <option value="llama3:8b">llama3:8b</option>
+                </select>
+              </div>
+              <div>
+                <label for="llmKey">API Key (saved locally in .env only)</label>
+                <input id="llmKey" type="password" placeholder="Paste API key..." />
+              </div>
+            </div>
+            <div class="cta-row">
+              <button class="btn-ghost" onclick="saveLlm()">Save Config</button>
+              <button class="btn-emerald" style="padding:9px 18px;" onclick="testLlm()">Test Connection</button>
+            </div>
+            <div id="llmMsg" class="msg-status"></div>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-top:18px;">
+          <div class="panel-head"><h3>🖥️ Full Agent Telemetry Console</h3></div>
+          <div id="fullConsole" class="console-box" style="height:360px;">Waiting for logs...</div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script>
-    const API = 'http://127.0.0.1:8765';
-    let live = false, tab = 'drafts', state = null;
-    const $ = (id) => document.getElementById(id);
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const isLocalSameOrigin = ['127.0.0.1', 'localhost'].includes(window.location.hostname) && window.location.port === '8765';
+    let engineBase = isLocalSameOrigin ? '' : (localStorage.getItem('jobris_engine_url') || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+    let selectedCategory = 'ALL';
+    let engineConnected = false;
 
-    const DEMO = {
-      running: false, status_label: 'Demo', daily_cap: 25,
-      llm: { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
-      stats: { applied_today: 7, applied_total: 42, companies_applied: 31, dry_run_total: 18, manual_review_total: 5 },
-      logs: [
-        '[09:12:04] Scanning wellfound.com/jobs · AI/ML Engineer · page 1',
-        '[09:12:19] Fit 78/100 (strong) for ML Engineer @ Acme AI · matched: Python, LangChain, RAG, evaluation · gaps: Kubernetes',
-        '[09:12:27] Cover note drafted (612 chars) · grounding check passed',
-        '[09:12:41] Submission verified for ML Engineer @ Acme AI',
+    const DEMO_STATE = {
+      running: false,
+      status_label: 'Preview Mode (Local Engine Offline)',
+      daily_cap: 50,
+      frame_ts: 0,
+      llm: { provider: 'gemini', model: 'gemini-3.5-flash-lite', has_key: false },
+      stats: {
+        applied_total: 24,
+        applied_today: 24,
+        companies_applied: 20,
+        dry_run_total: 11,
+        manual_review_total: 136,
+        learned_qa_total: 1
+      },
+      daily_activity: [
+        { date: 'Day-6', label: 'Sat', applied: 0, dry_run: 0, total: 0, is_today: false },
+        { date: 'Day-5', label: 'Sun', applied: 0, dry_run: 2, total: 2, is_today: false },
+        { date: 'Day-4', label: 'Mon', applied: 0, dry_run: 4, total: 4, is_today: false },
+        { date: 'Day-3', label: 'Tue', applied: 24, dry_run: 5, total: 29, is_today: false },
+        { date: 'Day-2', label: 'Wed', applied: 0, dry_run: 0, total: 0, is_today: false },
+        { date: 'Day-1', label: 'Thu', applied: 0, dry_run: 0, total: 0, is_today: false },
+        { date: 'Today', label: 'Today', applied: 0, dry_run: 0, total: 0, is_today: true }
       ],
-      session_drafts: [{
-        company_name: 'Acme AI', role_title: 'ML Engineer', model_used: 'gemini-3.5-flash-lite', submit_ready: true,
-        cover_note: 'Hi Acme AI team, your focus on evaluating RAG pipelines maps directly to the LLM evaluation and hallucination work I did with LangGraph-based agents. I can walk you through how I built those evaluation loops end to end.',
-        screening_answers: { 'Are you authorized to work in India?': 'Yes, I am authorized to work in India without sponsorship.' },
-      }],
-      applied_jobs: [{ role: 'Applied Scientist', company: 'Northwind Labs', status: 'applied', job_url: 'https://wellfound.com/jobs', applied_at: 'today' }],
-      manual_review: [{ role: 'AI Engineer', company: 'Globex', category: 'external_ats', reason: 'Application redirects to external ATS', job_url: 'https://wellfound.com/jobs', logged_at: 'today' }],
+      manual_review_summary: { location_blocked: 121, submit_unconfirmed: 9, form_blocked: 5, external_ats: 1 },
+      learned_qa: [
+        { id: 1, source: 'llm', question_raw: 'Describe your hands-on production AI engineering experience.', answer: 'Built multi-million-token LLM evaluation, parent-child RAG pipelines, and LangGraph workflows at Amazon AGI.', times_used: 3 }
+      ],
+      applied_jobs: [
+        { status: 'applied', role: 'Hiring Full Time Remote Python Developers', company: 'Parsewave', job_url: 'https://wellfound.com/jobs', pitch_used: 'Grounded M.Tech AI & Amazon AGI RAG/LangGraph pitch.', applied_at: '2026-12-09T10:12:37' },
+        { status: 'applied', role: 'Software Engineer', company: 'The Prompt Academy', job_url: 'https://wellfound.com/jobs', pitch_used: 'Production Python, AWS/GCP, and multi-agent workflow experience.', applied_at: '2026-12-09T10:12:48' }
+      ],
+      manual_review: [],
+      logs: ['Local engine offline. Start start_jobris.bat on Windows to stream live Wellfound applications here.']
     };
 
-    async function call(path, body) {
-      const res = await fetch(API + path, body === undefined ? {} : {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    document.getElementById('engineUrlInput').value = engineBase || 'http://127.0.0.1:8765';
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function apiUrl(path) {
+      return (engineBase || '') + path;
+    }
+
+    function saveEngineUrl() {
+      const val = document.getElementById('engineUrlInput').value.trim().replace(/\/+$/, '');
+      localStorage.setItem('jobris_engine_url', val || 'http://127.0.0.1:8765');
+      engineBase = isLocalSameOrigin ? '' : (val || 'http://127.0.0.1:8765');
+      refreshState();
+    }
+
+    function setTheme(name) {
+      document.documentElement.setAttribute('data-theme', name);
+      localStorage.setItem('jobris_theme', name);
+    }
+    const savedTheme = localStorage.getItem('jobris_theme');
+    if (savedTheme) {
+      setTheme(savedTheme);
+      document.getElementById('themeSelect').value = savedTheme;
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-tab').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+      document.querySelectorAll('.rail-btn[id^="rail-"]').forEach(el => el.classList.remove('active'));
+      const railEl = document.getElementById('rail-' + tab);
+      if (railEl) railEl.classList.add('active');
+    }
+
+    function onProviderChange() {
+      const p = document.getElementById('llmProvider').value;
+      const m = document.getElementById('llmModel');
+      if (p === 'gemini' && !m.value.startsWith('gemini')) m.value = 'gemini-3.5-flash-lite';
+      if (p === 'openrouter' && !m.value.startsWith('openrouter')) m.value = 'openrouter/auto';
+      if (p === 'ollama') m.value = 'llama3:8b';
+    }
+
+    async function postJson(path, body) {
+      const res = await fetch(apiUrl(path), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body || {})
       });
       return res.json();
     }
 
-    function setConn(ok) {
-      live = ok;
-      $('dot').className = 'dot ' + (ok ? 'live' : 'off');
-      $('conn').textContent = ok ? 'Local engine connected' : 'Offline · demo mode';
-      $('banner').hidden = ok;
-      document.querySelectorAll('[data-mode], #stop').forEach((b) => (b.disabled = !ok));
-    }
-
-    function renderList() {
-      if (!state) return;
-      let html = '';
-      if (tab === 'drafts') {
-        html = (state.session_drafts || []).map((d) => `
-          <div class="item">
-            <div class="row"><div class="t">${esc(d.role_title)} · ${esc(d.company_name)}</div>
-              <span class="badge ${d.submit_ready ? 'applied' : 'blocked'}">${d.submit_ready ? 'ready' : esc(d.blocking_reason || 'blocked')}</span></div>
-            <div class="m">${esc(d.model_used)}</div>
-            ${d.cover_note ? `<div class="b">${esc(d.cover_note)}</div>` : ''}
-            ${Object.entries(d.screening_answers || {}).map(([q, a]) => `<div class="b"><strong>Q:</strong> ${esc(q)}<br>${esc(a)}</div>`).join('')}
-          </div>`).join('');
-      } else if (tab === 'applied') {
-        html = (state.applied_jobs || []).map((j) => `
-          <div class="item">
-            <div class="row"><div class="t">${esc(j.role)} · ${esc(j.company)}</div><span class="badge ${esc(j.status)}">${esc(j.status)}</span></div>
-            <div class="m"><a href="${esc(j.job_url)}" target="_blank" rel="noreferrer">${esc(j.job_url)}</a> · ${esc(j.applied_at)}</div>
-            ${j.pitch_used ? `<div class="b">${esc(j.pitch_used)}</div>` : ''}
-          </div>`).join('');
-      } else {
-        html = (state.manual_review || []).map((m) => `
-          <div class="item">
-            <div class="row"><div class="t">${esc(m.role)} · ${esc(m.company)}</div>
-              <div style="display:flex; gap:6px; align-items:center;"><span class="badge blocked">${esc(m.category || 'other')}</span>
-              ${live ? `<button data-retry="${esc(m.job_url)}" style="padding:4px 10px;">Re-queue</button>` : ''}</div></div>
-            <div class="m"><a href="${esc(m.job_url)}" target="_blank" rel="noreferrer">${esc(m.job_url)}</a> · ${esc(m.logged_at)}</div>
-            <div class="b" style="color:var(--amber);">${esc(m.reason)}</div>
-          </div>`).join('');
-      }
-      $('list').innerHTML = html || '<p class="sub">Nothing here yet.</p>';
-    }
-
-    function render(s) {
-      state = s;
-      const st = s.stats || {};
-      $('s-today').textContent = st.applied_today ?? 0;
-      $('s-cap').textContent = s.daily_cap ?? 25;
-      $('s-total').textContent = st.applied_total ?? 0;
-      $('s-companies').textContent = st.companies_applied ?? 0;
-      $('s-dry').textContent = st.dry_run_total ?? 0;
-      $('s-manual').textContent = st.manual_review_total ?? 0;
-      $('status').textContent = s.status_label || 'Idle';
-      $('llm-pill').textContent = `LLM: ${s.llm?.provider || '—'} / ${s.llm?.model || '—'}`;
-      const log = $('log');
-      const nearBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
-      log.textContent = (s.logs || []).join('\n') || 'No activity yet.';
-      if (nearBottom) log.scrollTop = log.scrollHeight;
-      renderList();
-    }
-
-    async function refresh() {
+    async function launchLive50() {
+      const cap = parseInt(document.getElementById('cfgCap').value || '50', 10);
+      const pages = parseInt(document.getElementById('cfgPages').value || '3', 10);
+      const allow_fallback = document.getElementById('cfgAllowFallback').checked;
       try {
-        const s = await call('/api/state');
-        if (!live) setConn(true);
-        render(s);
-      } catch {
-        if (live || state === null) { setConn(false); render(DEMO); }
+        const res = await postJson('/api/start', { mode: 'run', daily_cap: cap, max_pages: pages, allow_fallback });
+        document.getElementById('heroActionMsg').textContent = res.ok
+          ? 'Live Chromium automation launching! Watch the stream below.'
+          : (res.error || 'Could not start.');
+      } catch (e) {
+        document.getElementById('heroActionMsg').textContent = 'Start local server (start_jobris.bat) first.';
+      }
+      refreshState();
+    }
+
+    async function startCustomRun() {
+      const mode = document.getElementById('cfgMode').value;
+      const daily_cap = parseInt(document.getElementById('cfgCap').value || '50', 10);
+      const max_pages = parseInt(document.getElementById('cfgPages').value || '3', 10);
+      const allow_fallback = document.getElementById('cfgAllowFallback').checked;
+      try {
+        const res = await postJson('/api/start', { mode, daily_cap, max_pages, allow_fallback });
+        document.getElementById('cfgRunMsg').textContent = res.ok ? res.message : (res.error || 'Error');
+      } catch (e) {
+        document.getElementById('cfgRunMsg').textContent = 'Local engine offline.';
+      }
+      refreshState();
+    }
+
+    async function stopAgent() {
+      await postJson('/api/stop', {});
+      refreshState();
+    }
+
+    async function requeueRetryable() {
+      const res = await postJson('/api/manual-review/clear-retryable', {});
+      document.getElementById('heroActionMsg').textContent = `Re-queued ${res.removed || 0} retryable item(s).`;
+      refreshState();
+    }
+
+    async function requeueCategory(cat) {
+      const res = await postJson('/api/manual-review/clear-category', { category: cat });
+      document.getElementById('heroActionMsg').textContent = `Re-queued ${res.removed || 0} '${cat}' item(s).`;
+      refreshState();
+    }
+
+    async function deleteReview(jobUrl) {
+      await postJson('/api/manual-review/delete', { job_url: jobUrl });
+      refreshState();
+    }
+
+    async function saveLearnedQa() {
+      const question_raw = document.getElementById('qaQuestion').value.trim();
+      const answer = document.getElementById('qaAnswer').value.trim();
+      const res = await postJson('/api/learned-qa/save', { question_raw, answer });
+      document.getElementById('qaMsg').textContent = res.ok ? 'Saved & locked into Relearning Brain ✓' : (res.error || 'Error');
+      if (res.ok) {
+        document.getElementById('qaQuestion').value = '';
+        document.getElementById('qaAnswer').value = '';
+      }
+      refreshState();
+    }
+
+    function editQa(qRaw, ans) {
+      document.getElementById('qaQuestion').value = qRaw;
+      document.getElementById('qaAnswer').value = ans;
+      switchTab('brain');
+      document.getElementById('qaAnswer').focus();
+    }
+
+    async function deleteQa(id) {
+      await postJson('/api/learned-qa/delete', { id });
+      refreshState();
+    }
+
+    async function saveLlm() {
+      const provider = document.getElementById('llmProvider').value;
+      const model = document.getElementById('llmModel').value;
+      const api_key = document.getElementById('llmKey').value.trim();
+      const res = await postJson('/api/config', { provider, model, api_key });
+      document.getElementById('llmMsg').textContent = res.ok ? `Saved ${res.provider}/${res.model}` : (res.error || 'Error');
+      document.getElementById('llmKey').value = '';
+      refreshState();
+    }
+
+    async function testLlm() {
+      const provider = document.getElementById('llmProvider').value;
+      const model = document.getElementById('llmModel').value;
+      const api_key = document.getElementById('llmKey').value.trim();
+      document.getElementById('llmMsg').textContent = 'Testing connection...';
+      const res = await postJson('/api/test-llm', { provider, model, api_key });
+      document.getElementById('llmMsg').textContent = res.message || (res.ok ? 'Connected' : 'Failed');
+    }
+
+    function renderCapsuleChart(series) {
+      const days = series && series.length ? series : [];
+      const maxVal = Math.max(1, ...days.map(d => d.total || 0));
+      let weekSum = 0;
+      document.getElementById('capsuleChart').innerHTML = days.map(d => {
+        const val = d.total || 0;
+        weekSum += val;
+        const pct = val > 0 ? Math.max(12, Math.round((val / maxVal) * 70)) : 4;
+        const cls = d.is_today ? ' today' : '';
+        return `
+          <div class="cap-col">
+            <div class="cap-val${cls}">${val}</div>
+            <div class="cap-track">
+              <div class="cap-bar${cls}" style="height:${pct}px" title="${esc(d.date)}: ${val} actions (${d.applied} applied, ${d.dry_run} drafts)"></div>
+            </div>
+            <div class="cap-day${cls}">${esc(d.label)}</div>
+          </div>`;
+      }).join('');
+      document.getElementById('weekTotal').textContent = weekSum;
+    }
+
+    function applyState(data, isLiveConn) {
+      engineConnected = isLiveConn;
+      document.getElementById('offlineBanner').classList.toggle('show', !isLiveConn);
+      document.getElementById('connDot').className = 'pulse-dot ' + (isLiveConn ? (data.running ? 'running' : '') : 'warn');
+      document.getElementById('connText').textContent = isLiveConn ? 'Local Engine Live' : 'Preview Mode';
+
+      const stats = data.stats || {};
+      const cap = data.daily_cap || 50;
+      const appliedTotal = stats.applied_total || 0;
+      const appliedToday = stats.applied_today || 0;
+      const dryTotal = stats.dry_run_total || 0;
+      const reviewTotal = stats.manual_review_total || 0;
+      const learnedTotal = stats.learned_qa_total || 0;
+      const companiesTotal = stats.companies_applied || 0;
+
+      document.getElementById('badgeApplied').textContent = appliedTotal;
+      document.getElementById('badgeReview').textContent = reviewTotal;
+      document.getElementById('badgeBrain').textContent = learnedTotal;
+
+      const dot = document.getElementById('heroDot');
+      dot.className = 'pulse-dot ' + (data.running ? 'running' : (isLiveConn ? 'idle' : 'warn'));
+      document.getElementById('heroStatus').textContent = data.running
+        ? `${data.status_label} · ${appliedToday}/${cap} live today`
+        : (isLiveConn ? `Ready · Target ${cap} applications (${appliedToday}/${cap} done today)` : 'Preview Mode · Run start_jobris.bat locally');
+
+      const llm = data.llm || {};
+      document.getElementById('heroModel').textContent = `${llm.provider || 'gemini'}/${llm.model || 'gemini-3.5-flash-lite'}`;
+      document.getElementById('heroCap').textContent = cap;
+      document.getElementById('heroCompanies').textContent = companiesTotal;
+
+      document.getElementById('heroGiantTotal').textContent = (appliedTotal + dryTotal + reviewTotal).toLocaleString();
+      document.getElementById('heroAppliedCount').textContent = appliedTotal;
+      document.getElementById('heroReviewCount').textContent = reviewTotal;
+      document.getElementById('heroTodayCount').textContent = appliedToday;
+
+      document.getElementById('stApplied').textContent = appliedTotal;
+      document.getElementById('stDrafts').textContent = dryTotal;
+      document.getElementById('stCompanies').textContent = companiesTotal;
+      document.getElementById('stReview').textContent = reviewTotal;
+      document.getElementById('stLearned').textContent = learnedTotal;
+      document.getElementById('stageReviewBox').classList.toggle('lit', reviewTotal === 0);
+
+      document.getElementById('btnLive50').disabled = !isLiveConn || data.running;
+      document.getElementById('btnStartCustom').disabled = !isLiveConn || data.running;
+      document.getElementById('btnStopHero').disabled = !isLiveConn || !data.running;
+      document.getElementById('btnStopCustom').disabled = !isLiveConn || !data.running;
+
+      renderCapsuleChart(data.daily_activity || []);
+
+      document.getElementById('todoCount').textContent = reviewTotal;
+      const summary = data.manual_review_summary || {};
+      const reasonRows = Object.entries(summary).slice(0, 3).map(([cat, cnt]) => `
+        <div class="mini-row" onclick="requeueCategory('${esc(cat)}')" title="Click to re-queue ${esc(cat)} items">
+          <span><strong>${cnt}</strong> ${esc(cat)}</span>
+          <span>Re-queue →</span>
+        </div>
+      `).join('');
+      document.getElementById('todoReasons').innerHTML = reasonRows || '<div class="mini-row"><span>All clear — zero blocked jobs!</span><span>✓</span></div>';
+
+      document.getElementById('brainCallout').textContent = learnedTotal;
+      const qaList = data.learned_qa || [];
+      document.getElementById('brainPreviewList').innerHTML = qaList.slice(0, 2).map(q => `
+        <div class="mini-row" onclick="switchTab('brain')">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:85%;">${esc(q.question_raw)}</span>
+          <span>${esc(q.source)}</span>
+        </div>
+      `).join('') || `<div class="mini-row" onclick="switchTab('brain')"><span>Teach Jobris your first custom screening answer</span><span>→</span></div>`;
+
+      const img = document.getElementById('liveViewportImg');
+      const ph = document.getElementById('liveViewportPlaceholder');
+      const fBadge = document.getElementById('liveFrameBadge');
+      if (isLiveConn && data.frame_ts) {
+        img.src = apiUrl('/api/live-frame?t=' + encodeURIComponent(data.frame_ts));
+        img.style.display = 'block';
+        ph.style.display = 'none';
+        fBadge.textContent = data.running ? 'LIVE STREAM' : 'Last Captured Frame';
+      }
+
+      const logText = (data.logs || []).join('\n') || 'Ready.';
+      ['miniConsole', 'fullConsole'].forEach(id => {
+        const el = document.getElementById(id);
+        const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 28;
+        el.textContent = logText;
+        if (atBottom) el.scrollTop = el.scrollHeight;
+      });
+
+      const applied = data.applied_jobs || [];
+      document.getElementById('appliedTableBody').innerHTML = applied.map(a => `
+        <tr>
+          <td><span class="tab-badge ${a.status === 'applied' ? '' : 'amber'}">${esc(a.status)}</span></td>
+          <td><a href="${esc(a.job_url)}" target="_blank">${esc(a.role)}</a></td>
+          <td>${esc(a.company)}</td>
+          <td><small style="color:var(--text-soft)">${esc((a.pitch_used || '').slice(0, 120))}${(a.pitch_used || '').length > 120 ? '...' : ''}</small></td>
+          <td><small style="color:var(--muted)">${esc(a.applied_at)}</small></td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">No applications logged yet.</td></tr>';
+
+      const cats = ['ALL', ...Object.keys(summary)];
+      document.getElementById('reviewFilterPills').innerHTML = cats.map(c => {
+        const cnt = c === 'ALL' ? reviewTotal : summary[c];
+        return `<span class="cat-pill ${selectedCategory === c ? 'active' : ''}" onclick="selectedCategory='${esc(c)}';refreshState()">${esc(c)} (${cnt})</span>`;
+      }).join('');
+      const filtered = (data.manual_review || []).filter(i => selectedCategory === 'ALL' || i.category === selectedCategory);
+      document.getElementById('reviewTableBody').innerHTML = filtered.map(i => `
+        <tr>
+          <td><a href="${esc(i.job_url)}" target="_blank">${esc(i.role)}</a><br><small style="color:var(--muted)">${esc(i.company)}</small></td>
+          <td><span class="tab-badge amber">${esc(i.category)}</span></td>
+          <td><small style="color:var(--text-soft)">${esc(i.reason)}</small></td>
+          <td><button class="btn-ghost" style="padding:4px 10px;font-size:0.74rem;" onclick="deleteReview('${esc(i.job_url)}')">Re-queue</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">Queue empty!</td></tr>';
+
+      document.getElementById('brainTableBody').innerHTML = qaList.map(q => `
+        <tr>
+          <td><span class="tab-badge ${q.source === 'user' ? '' : 'purple'}">${esc(q.source)}</span></td>
+          <td><strong>${esc(q.question_raw)}</strong></td>
+          <td><small style="color:var(--text-soft)">${esc(q.answer)}</small></td>
+          <td>${q.times_used || 1}×</td>
+          <td style="white-space:nowrap;">
+            <button class="btn-ghost" style="padding:4px 10px;font-size:0.74rem;" onclick="editQa('${esc(q.question_raw)}','${esc(q.answer)}')">Edit</button>
+            <button class="btn-danger-pill" style="padding:4px 10px;font-size:0.74rem;" onclick="deleteQa(${q.id})">✕</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">Jobris stores screening Q&As here automatically, or you can teach answers above.</td></tr>';
+    }
+
+    async function refreshState() {
+      try {
+        const res = await fetch(apiUrl('/api/state'), { signal: AbortSignal.timeout(2500) });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        applyState(data, true);
+      } catch (e) {
+        applyState(DEMO_STATE, false);
       }
     }
 
-    document.querySelectorAll('[data-mode]').forEach((btn) => btn.addEventListener('click', async () => {
-      const mode = btn.dataset.mode;
-      if (mode === 'run' && !confirm('Start LIVE apply? Applications will actually be submitted.')) return;
-      const r = await call('/api/start', { mode, daily_cap: Number($('cap').value) || 25, max_pages: Number($('pages').value) || 2 });
-      $('ctl-msg').textContent = r.ok ? r.message : r.error;
-      refresh();
-    }));
-    $('stop').addEventListener('click', async () => { await call('/api/stop', {}); refresh(); });
-    document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
-      tab = b.dataset.tab;
-      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
-      renderList();
-    }));
-    $('list').addEventListener('click', async (e) => {
-      const url = e.target?.dataset?.retry;
-      if (!url) return;
-      await call('/api/manual-review/delete', { job_url: url });
-      refresh();
-    });
-
-    refresh();
-    setInterval(refresh, 2000);
+    refreshState();
+    setInterval(refreshState, 1500);
   </script>
 </body>
 </html>
