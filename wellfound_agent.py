@@ -28,6 +28,7 @@ from config import (
     DELAY_MIN_SECONDS,
     EXTERNAL_ATS_DOMAINS,
     MAX_APPLICATIONS_PER_COMPANY,
+    MAX_EXPERIENCE_YEARS,
     PLAYWRIGHT_PROFILE_DIR,
     RoleContext,
     TARGET_ROLE_KEYWORDS,
@@ -465,6 +466,39 @@ class WellfoundAgent:
             ]
         ).lower()
         return any(kw in haystack for kw in TARGET_ROLE_KEYWORDS)
+
+    @staticmethod
+    def _exceeds_experience_slab(
+        role_context: RoleContext,
+        extra_text: str = "",
+        max_years: int = MAX_EXPERIENCE_YEARS,
+    ) -> str | None:
+        """Return a reason string if the role demands > max_years (2-3 yr slab) or senior leadership."""
+        title = (role_context.role_title or "").strip()
+        senior_match = re.search(
+            r"\b(senior|sr\.?|staff|principal|distinguished|architect|director|vp|vice\s+president|head\s+of|manager|cto|tech\s+lead|team\s+lead|lead\b|iii|iv)\b",
+            title,
+            re.IGNORECASE,
+        )
+        if senior_match:
+            return f"senior title '{senior_match.group(1)}'"
+
+        combined = "\n".join([title, role_context.job_description, extra_text])
+        for m in re.finditer(
+            r"(?:experience\s*[:\n]?\s*|minimum\s+|at\s+least\s+|min\.?\s+)?(\d{1,2})\s*(?:\+|-\s*\d{1,2}|–\s*\d{1,2}|\s*to\s*\d{1,2})?\s*(?:years?|yrs?)\b",
+            combined,
+            re.IGNORECASE,
+        ):
+            try:
+                min_yrs = int(m.group(1))
+            except ValueError:
+                continue
+            snippet = combined[max(0, m.start() - 25) : min(len(combined), m.end() + 25)].lower()
+            if any(noise in snippet for noise in ("in business", "established", "founded", "history", "company", "pto", "401k", "vesting")):
+                continue
+            if max_years < min_yrs <= 20:
+                return f"requires {m.group(0).strip()} (> {max_years} yrs slab)"
+        return None
 
     @staticmethod
     def _classify_textarea(
@@ -1089,10 +1123,20 @@ class WellfoundAgent:
 
         # Filter out clearly unrelated non-AI roles when browsing broad search feeds
         if self.filter_relevant_only and not self._is_role_relevant(prelim_ctx):
-            logger.info(
-                "Skipping non-AI/ML role: %s at %s",
-                prelim_ctx.role_title,
-                prelim_ctx.company_name,
+            self._emit(
+                f"Skipping non-AI/ML role: {prelim_ctx.role_title} at {prelim_ctx.company_name}"
+            )
+            if modal is not None:
+                self._close_modal(page)
+            else:
+                self._return_to_search_page(page, search_url)
+            return False
+
+        # Enforce 0-3 year experience slab & non-senior title filter
+        exp_block = self._exceeds_experience_slab(prelim_ctx)
+        if exp_block:
+            self._emit(
+                f"Skipping {prelim_ctx.role_title} at {prelim_ctx.company_name} — exceeds 2-3 yr experience slab ({exp_block})."
             )
             if modal is not None:
                 self._close_modal(page)
@@ -1260,8 +1304,20 @@ class WellfoundAgent:
         if prelim_ctx.hiring_contact_name and not role_context.hiring_contact_name:
             role_context.hiring_contact_name = prelim_ctx.hiring_contact_name
 
+        # Check early for experience slab (> 3 years) exposed inside SlideIn/modal details
+        active_modal_text = self._safe_text(active_modal)
+        modal_exp_block = self._exceeds_experience_slab(role_context, extra_text=active_modal_text)
+        if modal_exp_block:
+            self._emit(
+                f"Skipping {role_context.role_title} at {role_context.company_name} — exceeds 2-3 yr experience slab ({modal_exp_block})."
+            )
+            self._close_modal(page)
+            if target["mode"] != "card":
+                self._return_to_search_page(page, search_url)
+            return False
+
         # Check early for hard location/timezone rejection banners before invoking the LLM
-        active_modal_text = self._safe_text(active_modal).lower()
+        active_modal_text = active_modal_text.lower()
         pre_block_reason: str | None = None
         if "not accepting applications from your current location" in active_modal_text:
             pre_block_reason = "Company not accepting applications from current location/timezone"
