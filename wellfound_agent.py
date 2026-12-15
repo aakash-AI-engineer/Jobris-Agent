@@ -162,8 +162,16 @@ class WellfoundAgent:
     def _should_stop(self) -> bool:
         return self.stop_event is not None and self.stop_event.is_set()
 
-    def _launch_context(self, playwright, headless: bool = False) -> BrowserContext:
+    def _launch_context(self, playwright, headless: bool | None = None) -> BrowserContext:
         """Launch Chromium with a persistent user data directory so login state is saved."""
+        if headless is None:
+            env_headless = os.getenv("HEADLESS", "").strip().lower()
+            if env_headless in ("1", "true", "yes"):
+                headless = True
+            elif os.name != "nt" and not os.environ.get("DISPLAY"):
+                headless = True
+            else:
+                headless = False
         try:
             return playwright.chromium.launch_persistent_context(
                 user_data_dir=self.profile_dir,

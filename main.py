@@ -4,16 +4,29 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 
-from config import DAILY_APPLICATION_CAP, LLMConfig
+from config import BASE_DIR, DAILY_APPLICATION_CAP, LLMConfig
 from dashboard import run_dashboard
 from db import DatabaseManager
 from pitch_generator import PitchGenerator
 from wellfound_agent import DryRunDraft, WellfoundAgent
 
 
+def _ensure_stdio() -> None:
+    """Redirect None stdio streams when launched silently via pythonw.exe on Windows."""
+    if sys.stdout is None or sys.stderr is None:
+        log_file = BASE_DIR / "jobris_service.log"
+        handle = open(log_file, "a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = handle
+        if sys.stderr is None:
+            sys.stderr = handle
+
+
 def configure_logging(verbose: bool = False) -> None:
+    _ensure_stdio()
     level = logging.DEBUG if verbose else logging.INFO
     logging.basicConfig(
         level=level,
@@ -101,10 +114,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--host",
+        type=str,
+        default=os.getenv("HOST", "127.0.0.1"),
+        help="Bind host for --ui dashboard server (default: 127.0.0.1, or 0.0.0.0 in cloud).",
+    )
+    parser.add_argument(
         "--port",
         type=int,
-        default=8765,
-        help="Port for --ui dashboard server (default: 8765).",
+        default=int(os.getenv("PORT", "8765")),
+        help="Port for --ui dashboard server (default: 8765 or $PORT).",
     )
     parser.add_argument(
         "--no-browser",
@@ -166,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(verbose=args.verbose)
 
     if args.ui:
-        run_dashboard(port=args.port, open_browser=not args.no_browser)
+        run_dashboard(host=args.host, port=args.port, open_browser=not args.no_browser)
         return 0
 
     db = DatabaseManager()

@@ -1,0 +1,8 @@
+.venv/
+.env
+.git/
+__pycache__/
+applications.db*
+playwright_profile/
+debug_shots/
+*.log
