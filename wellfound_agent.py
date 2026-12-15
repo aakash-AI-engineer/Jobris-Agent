@@ -464,7 +464,7 @@ class WellfoundAgent:
 
     @staticmethod
     def _is_role_relevant(role_context: RoleContext) -> bool:
-        """Check whether a role matches AI/ML/GenAI/Data/Backend-AI target keywords."""
+        """Check whether a role matches adaptive AI/ML, Backend, Forward Deployed, or Software keywords."""
         haystack = " ".join(
             [
                 role_context.role_title,
@@ -473,7 +473,13 @@ class WellfoundAgent:
                 role_context.job_description[:1400],
             ]
         ).lower()
-        return any(kw in haystack for kw in TARGET_ROLE_KEYWORDS)
+        for kw in TARGET_ROLE_KEYWORDS:
+            if len(kw) <= 3 and kw.isalpha():
+                if re.search(rf"\b{re.escape(kw)}\b", haystack):
+                    return True
+            elif kw in haystack:
+                return True
+        return False
 
     @staticmethod
     def _exceeds_experience_slab(

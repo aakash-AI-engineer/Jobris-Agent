@@ -200,6 +200,11 @@ EXPERIENCE_MODULES: list[dict[str, Any]] = [
             "ci_cd",
             "docker",
             "vector_db",
+            "python",
+            "backend",
+            "data_engineering",
+            "deployment",
+            "etl",
         ],
         "summary": (
             "Engineered RAG pipelines and parent-child chunking strategies (40% retrieval latency "
@@ -235,6 +240,13 @@ EXPERIENCE_MODULES: list[dict[str, Any]] = [
             "cloud",
             "aws",
             "python",
+            "forward_deployed",
+            "solutions",
+            "deployment",
+            "client_facing",
+            "analytics",
+            "product",
+            "api",
         ],
         "summary": (
             "Collaborated with senior developers on production AI and conversational intelligence "
@@ -279,6 +291,10 @@ EXPERIENCE_MODULES: list[dict[str, Any]] = [
             "docker",
             "backend",
             "microservices",
+            "python",
+            "rest_api",
+            "deployment",
+            "software_engineering",
         ],
         "summary": (
             "Built a cloud-based AI SaaS platform serving custom ML models via low-latency inference "
@@ -446,10 +462,11 @@ CANDIDATE_PROFILE = CandidateProfile(
     ],
     target_roles=[
         "AI/ML Engineer",
-        "Generative AI Engineer",
-        "Agentic AI Engineer",
-        "LLM / RAG Engineer",
-        "Applied AI Developer",
+        "Forward Deployed Engineer",
+        "Backend Engineer (Python / Cloud)",
+        "Software Engineer",
+        "Generative AI / RAG Engineer",
+        "Solutions / Product Engineer",
         "Data Scientist",
     ],
     preferred_locations=["Bengaluru", "Chennai", "Coimbatore", "Remote", "India"],
@@ -462,6 +479,7 @@ CANDIDATE_PROFILE = CandidateProfile(
 # Search, Filtering, and Agent Runtime Settings
 # ---------------------------------------------------------------------------
 TARGET_ROLE_KEYWORDS: list[str] = [
+    # AI / ML / Data
     "ai",
     "ml",
     "machine learning",
@@ -471,13 +489,57 @@ TARGET_ROLE_KEYWORDS: list[str] = [
     "llm",
     "rag",
     "langchain",
+    "langgraph",
     "openai",
     "data scientist",
+    "data engineer",
     "applied ai",
     "nlp",
     "deep learning",
     "pytorch",
+    "mlops",
+    "computer vision",
+    "evaluation",
+    "analytics",
+    # Backend / Cloud / Software Engineering
+    "backend",
+    "back-end",
+    "back end",
     "python",
+    "fastapi",
+    "flask",
+    "django",
+    "api",
+    "microservices",
+    "distributed systems",
+    "sql",
+    "postgresql",
+    "postgres",
+    "nosql",
+    "aws",
+    "gcp",
+    "cloud",
+    "docker",
+    "ci/cd",
+    "software engineer",
+    "software developer",
+    "sde",
+    "full stack",
+    "full-stack",
+    # Forward Deployed / Solutions / Founding / Product Engineering
+    "forward deployed",
+    "fde",
+    "solutions engineer",
+    "solution engineer",
+    "customer engineer",
+    "field engineer",
+    "deployment engineer",
+    "applied engineer",
+    "product engineer",
+    "founding engineer",
+    "implementation engineer",
+    "member of technical staff",
+    "automation",
 ]
 
 LOCATION_PREFERENCES: list[str] = [
@@ -489,16 +551,17 @@ LOCATION_PREFERENCES: list[str] = [
     "india",
 ]
 
-# Start on the logged-in Wellfound search feed (SlideIn modal flow) plus AI/ML filtered pages
+# Adaptive Wellfound discovery across AI/ML, Backend, Software, Forward Deployed / Solutions, and Data roles
 WELLFOUND_SEARCH_URLS: list[str] = [
     "https://wellfound.com/jobs",
     "https://wellfound.com/role/l/artificial-intelligence-engineer/india",
     "https://wellfound.com/role/l/machine-learning-engineer/india",
+    "https://wellfound.com/role/l/backend-engineer/india",
+    "https://wellfound.com/role/l/software-engineer/india",
+    "https://wellfound.com/role/l/solutions-engineer/india",
+    "https://wellfound.com/role/l/full-stack-engineer/india",
     "https://wellfound.com/role/l/data-scientist/india",
     "https://wellfound.com/role/l/python-developer/india",
-    "https://wellfound.com/role/l/software-engineer/bengaluru",
-    "https://wellfound.com/role/l/backend-engineer/bengaluru",
-    "https://wellfound.com/role/l/full-stack-engineer/bengaluru",
 ]
 
 # External ATS domains that trigger manual_review logging instead of auto-apply

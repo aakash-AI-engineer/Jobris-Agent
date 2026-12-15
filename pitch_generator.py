@@ -325,6 +325,40 @@ class PitchGenerator:
         return "\n".join(lines)
 
     @staticmethod
+    def detect_role_track(role_context: RoleContext) -> str:
+        """Classify role into an adaptive positioning track: forward_deployed, backend, fullstack, or ai_ml."""
+        title_skills = " ".join([role_context.role_title, " ".join(role_context.skills)]).lower()
+        jd_lower = role_context.job_description[:1200].lower()
+        combined = f"{title_skills} {jd_lower}"
+
+        if any(
+            k in combined
+            for k in (
+                "forward deployed",
+                "fde",
+                "solutions engineer",
+                "solution engineer",
+                "customer engineer",
+                "field engineer",
+                "deployment engineer",
+                "implementation engineer",
+                "technical solutions",
+            )
+        ):
+            return "forward_deployed"
+        if any(
+            k in title_skills
+            for k in ("backend", "back-end", "back end", "api engineer", "platform engineer", "data engineer", "python developer", "devops", "infrastructure")
+        ) and not any(k in title_skills for k in ("ai", "ml", "machine learning", "llm", "genai", "data scientist")):
+            return "backend"
+        if any(
+            k in title_skills
+            for k in ("full stack", "full-stack", "software engineer", "software developer", "sde", "product engineer", "founding engineer", "member of technical staff")
+        ) and not any(k in title_skills for k in ("ai", "ml", "machine learning", "llm", "genai", "data scientist")):
+            return "fullstack"
+        return "ai_ml"
+
+    @staticmethod
     def classify_question(question_text: str) -> str:
         """Return a deterministic intent for logistics questions, or 'open_ended'."""
         q = question_text.lower()
@@ -395,6 +429,40 @@ class PitchGenerator:
                 f"  Details: {mod['summary']}"
             )
         return "\n".join(lines)
+
+    @staticmethod
+    def detect_role_track(role_context: RoleContext) -> str:
+        """Classify role into an adaptive positioning track: forward_deployed, backend, fullstack, or ai_ml."""
+        title_skills = " ".join([role_context.role_title, " ".join(role_context.skills)]).lower()
+        jd_lower = role_context.job_description[:1200].lower()
+        combined = f"{title_skills} {jd_lower}"
+
+        if any(
+            k in combined
+            for k in (
+                "forward deployed",
+                "fde",
+                "solutions engineer",
+                "solution engineer",
+                "customer engineer",
+                "field engineer",
+                "deployment engineer",
+                "implementation engineer",
+                "technical solutions",
+            )
+        ):
+            return "forward_deployed"
+        if any(
+            k in title_skills
+            for k in ("backend", "back-end", "back end", "api engineer", "platform engineer", "data engineer", "python developer", "devops", "infrastructure")
+        ) and not any(k in title_skills for k in ("ai", "ml", "machine learning", "llm", "genai", "data scientist")):
+            return "backend"
+        if any(
+            k in title_skills
+            for k in ("full stack", "full-stack", "software engineer", "software developer", "sde", "product engineer", "founding engineer", "member of technical staff")
+        ) and not any(k in title_skills for k in ("ai", "ml", "machine learning", "llm", "genai", "data scientist")):
+            return "fullstack"
+        return "ai_ml"
 
     def _call_llm(self, system_prompt: str, user_prompt: str) -> str:
         """Invoke the LLM endpoint with exponential backoff (up to 3 retries on 429/503)."""
@@ -498,16 +566,24 @@ class PitchGenerator:
         return self._trim_to_sentence_boundary(cleaned, max_chars)
 
     def _fallback_cover_note(self, role_context: RoleContext, max_chars: int) -> PitchResult:
-        """Grounded fallback used ONLY when --allow-fallback is explicitly passed."""
+        """Adaptive grounded fallback used when --allow-fallback is active or LLM is unavailable."""
         ranked = self._rank_modules(role_context)
         top_two = ranked[:2]
         selected_ids = [m["id"] for m in top_two]
+        track = self.detect_role_track(role_context)
 
         if role_context.hiring_contact_name:
             first_name = role_context.hiring_contact_name.split()[0]
             greeting = f"Hi {first_name},"
         else:
             greeting = f"Hi {role_context.company_name} team,"
+
+        track_hook = {
+            "forward_deployed": "hands-on engineering, customer-facing deployment, and production integrations",
+            "backend": "scalable Python APIs, SQL/NoSQL pipelines, and containerized cloud deployments",
+            "fullstack": "end-to-end production software, backend APIs, and applied cloud/AI integration",
+            "ai_ml": "production AI, LLM evaluation, RAG pipelines, and applied ML systems",
+        }.get(track, "production software and AI systems")
 
         second = top_two[1]
         second_summary = second["summary"]
@@ -521,14 +597,14 @@ class PitchGenerator:
 
         body = (
             f"{greeting} Your {role_context.role_title} role at {role_context.company_name} "
-            f"stood out because it aligns closely with the AI systems I've built. "
+            f"stood out because it aligns closely with my background across {track_hook}. "
             f"Most recently as {top_two[0]['role']} at {top_two[0]['organization']}, I "
             f"{top_two[0]['summary'][0].lower() + top_two[0]['summary'][1:]} "
             f"{second_clause}"
         )
         return PitchResult(
             pitch=self._trim_to_sentence_boundary(body, max_chars),
-            model_used="fallback-template",
+            model_used=f"adaptive-fallback:{track}",
             selected_modules=selected_ids,
             fallback_used=True,
         )
@@ -598,8 +674,16 @@ class PitchGenerator:
         )
 
         fit = self.analyze_role_fit(role_context)
+        track = self.detect_role_track(role_context)
+        track_angle = {
+            "forward_deployed": "Position for Forward Deployed / Solutions: emphasize cross-functional deployment, customer/stakeholder workflows, and measurable end-to-end production impact.",
+            "backend": "Position for Backend / API / Cloud: emphasize Python REST/FastAPI/Flask services, SQL/NoSQL data pipelines, AWS/GCP, Docker, and CI/CD automation.",
+            "fullstack": "Position for Software / Full-Stack / Product Engineering: emphasize end-to-end systems built from database & APIs through cloud deployment.",
+            "ai_ml": "Position for AI / ML Engineering: emphasize RAG, LLM evaluation, LangGraph workflows, hallucination reduction, and M.Tech in AI.",
+        }[track]
         user_prompt = (
             f"Target Character Limit: strictly <= {max_chars} characters\n"
+            f"Adaptive Role Track: {track} — {track_angle}\n"
             f"Company Name: {role_context.company_name}\n"
             f"{company_summary_line}\n"
             f"Role Title: {role_context.role_title}\n"
