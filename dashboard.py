@@ -1259,9 +1259,12 @@ def make_handler(controller: DashboardController):
             return
 
         def _send_cors_headers(self) -> None:
-            self.send_header("Access-Control-Allow-Origin", "*")
+            origin = self.headers.get("Origin") or "*"
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin, Access-Control-Request-Private-Network")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
             # Allow the hosted Netlify page (public origin) to reach this local server in Chromium
             self.send_header("Access-Control-Allow-Private-Network", "true")
 
