@@ -7,8 +7,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Persistent browser profile & local SQLite databases
+# Persistent browser profiles & local SQLite databases
 playwright_profile/
+playwright_profile_linkedin/
 applications.db
 *.db-wal
 *.db-shm

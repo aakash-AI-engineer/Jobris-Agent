@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
 
+from adapters.linkedin import LinkedInAdapter
 from config import (
     BASE_DIR,
     CANDIDATE_PROFILE,
@@ -1159,6 +1160,9 @@ class DashboardController:
 
             daily_cap = int(payload.get("daily_cap") or DAILY_APPLICATION_CAP)
             max_pages = int(payload.get("max_pages") or 3)
+            portal = str(payload.get("portal") or "wellfound").lower()
+            query = str(payload.get("query") or "").strip()
+            location = str(payload.get("location") or "").strip()
             search_urls = payload.get("search_urls") or WELLFOUND_SEARCH_URLS
             filter_relevant_only = bool(payload.get("filter_relevant_only", True))
             allow_fallback = bool(payload.get("allow_fallback", True))
@@ -1166,40 +1170,67 @@ class DashboardController:
             self._daily_cap = daily_cap
             self._stop_event.clear()
             self._session_drafts = []
+            portal_tag = "LinkedIn Assist" if portal == "linkedin" else "Wellfound"
             self._mode_label = {
-                "login": "Login Browser Open",
-                "dry_run": "Running Dry-Run",
-                "run": "Running Live Apply",
+                "login": f"{portal_tag} Login Open",
+                "dry_run": f"{portal_tag} Dry-Run",
+                "run": f"{portal_tag} Live" if portal == "wellfound" else "LinkedIn Assist Prefill",
             }[mode]
 
             llm_cfg = LLMConfig(provider=provider, model=model, api_key=api_key)
             pg = PitchGenerator(llm_config=llm_cfg, allow_fallback=allow_fallback)
-            agent = WellfoundAgent(
-                db=self.db,
-                pitch_generator=pg,
-                daily_cap=daily_cap,
-                search_urls=search_urls,
-                max_pages_per_url=max_pages,
-                filter_relevant_only=filter_relevant_only,
-                on_dry_run_draft=self._on_draft,
-                on_event=self.log,
-                on_frame=self._on_frame,
-                stop_event=self._stop_event,
-            )
 
-            def _runner() -> None:
-                try:
-                    if mode == "login":
-                        agent.login_mode(interactive_stdin=False)
-                    elif mode == "dry_run":
-                        agent.run(dry_run=True)
-                    else:
-                        agent.run(dry_run=False)
-                except Exception as exc:
-                    self.log(f"Agent error: {exc}")
-                finally:
-                    with self._lock:
-                        self._mode_label = "Idle"
+            if portal == "linkedin":
+                linkedin = LinkedInAdapter(
+                    db=self.db,
+                    pitch_generator=pg,
+                    assist_mode=True,
+                    session_cap=daily_cap,
+                    on_event=self.log,
+                    on_frame=self._on_frame,
+                    stop_event=self._stop_event,
+                )
+
+                def _runner() -> None:
+                    try:
+                        if mode == "login":
+                            linkedin.login_mode(interactive_stdin=False)
+                        elif mode == "dry_run":
+                            linkedin.run(dry_run=True, query=query, location=location)
+                        else:
+                            linkedin.run(dry_run=False, query=query, location=location)
+                    except Exception as exc:
+                        self.log(f"LinkedIn adapter error: {exc}")
+                    finally:
+                        with self._lock:
+                            self._mode_label = "Idle"
+            else:
+                agent = WellfoundAgent(
+                    db=self.db,
+                    pitch_generator=pg,
+                    daily_cap=daily_cap,
+                    search_urls=search_urls,
+                    max_pages_per_url=max_pages,
+                    filter_relevant_only=filter_relevant_only,
+                    on_dry_run_draft=self._on_draft,
+                    on_event=self.log,
+                    on_frame=self._on_frame,
+                    stop_event=self._stop_event,
+                )
+
+                def _runner() -> None:
+                    try:
+                        if mode == "login":
+                            agent.login_mode(interactive_stdin=False)
+                        elif mode == "dry_run":
+                            agent.run(dry_run=True)
+                        else:
+                            agent.run(dry_run=False)
+                    except Exception as exc:
+                        self.log(f"Agent error: {exc}")
+                    finally:
+                        with self._lock:
+                            self._mode_label = "Idle"
 
             self._worker = threading.Thread(target=_runner, daemon=True)
             self._worker.start()

@@ -7,6 +7,7 @@ import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+import hashlib
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -57,6 +58,31 @@ class DatabaseManager:
                 conn.execute(
                     "ALTER TABLE applied_jobs ADD COLUMN screening_answers_json TEXT NOT NULL DEFAULT '{}';"
                 )
+            if "portal" not in cols:
+                conn.execute(
+                    "ALTER TABLE applied_jobs ADD COLUMN portal TEXT NOT NULL DEFAULT 'wellfound';"
+                )
+            if "external_job_id" not in cols:
+                conn.execute(
+                    "ALTER TABLE applied_jobs ADD COLUMN external_job_id TEXT NOT NULL DEFAULT '';"
+                )
+            if "dedupe_hash" not in cols:
+                conn.execute(
+                    "ALTER TABLE applied_jobs ADD COLUMN dedupe_hash TEXT NOT NULL DEFAULT '';"
+                )
+
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_applied_portal_ext
+                ON applied_jobs (portal, external_job_id);
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_applied_portal_hash
+                ON applied_jobs (portal, dedupe_hash);
+                """
+            )
 
             # Case-insensitive index on company name for fast per-company cap checks
             conn.execute(
@@ -84,6 +110,34 @@ class DatabaseManager:
                 ON manual_review (LOWER(TRIM(company)));
                 """
             )
+            mr_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(manual_review);").fetchall()
+            }
+            if "portal" not in mr_cols:
+                conn.execute(
+                    "ALTER TABLE manual_review ADD COLUMN portal TEXT NOT NULL DEFAULT 'wellfound';"
+                )
+            if "external_job_id" not in mr_cols:
+                conn.execute(
+                    "ALTER TABLE manual_review ADD COLUMN external_job_id TEXT NOT NULL DEFAULT '';"
+                )
+            if "dedupe_hash" not in mr_cols:
+                conn.execute(
+                    "ALTER TABLE manual_review ADD COLUMN dedupe_hash TEXT NOT NULL DEFAULT '';"
+                )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_manual_portal_ext
+                ON manual_review (portal, external_job_id);
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_manual_portal_hash
+                ON manual_review (portal, dedupe_hash);
+                """
+            )
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS learned_qa (
@@ -93,6 +147,7 @@ class DatabaseManager:
                     field_type TEXT NOT NULL DEFAULT 'textarea',
                     answer_used TEXT NOT NULL DEFAULT '',
                     source TEXT NOT NULL DEFAULT 'llm',
+                    confidence REAL NOT NULL DEFAULT 0.75,
                     role_context_sample TEXT NOT NULL DEFAULT '',
                     times_used INTEGER NOT NULL DEFAULT 1,
                     user_approved INTEGER NOT NULL DEFAULT 0,
@@ -100,6 +155,14 @@ class DatabaseManager:
                 );
                 """
             )
+            qa_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(learned_qa);").fetchall()
+            }
+            if "confidence" not in qa_cols:
+                conn.execute(
+                    "ALTER TABLE learned_qa ADD COLUMN confidence REAL NOT NULL DEFAULT 0.75;"
+                )
 
     @staticmethod
     def _now_iso() -> str:
@@ -190,6 +253,62 @@ class DatabaseManager:
             ).fetchone()
             return int(row["cnt"]) if row else 0
 
+    @staticmethod
+    def compute_dedupe_hash(company: str, title: str, location: str = "") -> str:
+        """Stable SHA-256 fingerprint for deduplicating reposted roles across searches."""
+        norm = "|".join(
+            " ".join(part.strip().lower().split())
+            for part in (company, title, location)
+        )
+        return hashlib.sha256(norm.encode("utf-8")).hexdigest()[:24]
+
+    def is_portal_job_seen(
+        self,
+        portal: str,
+        external_job_id: str = "",
+        company: str = "",
+        title: str = "",
+        location: str = "",
+        dry_run: bool = False,
+    ) -> bool:
+        """Check whether a portal job (by external ID or company+title+location hash) was already processed."""
+        d_hash = self.compute_dedupe_hash(company, title, location) if (company or title) else ""
+        with self._connect() as conn:
+            if external_job_id:
+                row = conn.execute(
+                    "SELECT 1 FROM manual_review WHERE portal = ? AND external_job_id = ? LIMIT 1;",
+                    (portal, external_job_id),
+                ).fetchone()
+                if row:
+                    return True
+                row2 = conn.execute(
+                    "SELECT status FROM applied_jobs WHERE portal = ? AND external_job_id = ? LIMIT 1;",
+                    (portal, external_job_id),
+                ).fetchone()
+                if row2:
+                    if dry_run:
+                        return True
+                    if str(row2["status"]) in ("applied", "awaiting_review", "external_handoff"):
+                        return True
+
+            if d_hash:
+                row3 = conn.execute(
+                    "SELECT 1 FROM manual_review WHERE portal = ? AND dedupe_hash = ? LIMIT 1;",
+                    (portal, d_hash),
+                ).fetchone()
+                if row3:
+                    return True
+                row4 = conn.execute(
+                    "SELECT status FROM applied_jobs WHERE portal = ? AND dedupe_hash = ? LIMIT 1;",
+                    (portal, d_hash),
+                ).fetchone()
+                if row4:
+                    if dry_run:
+                        return True
+                    if str(row4["status"]) in ("applied", "awaiting_review", "external_handoff"):
+                        return True
+        return False
+
     def log_applied_job(
         self,
         job_url: str,
@@ -198,24 +317,35 @@ class DatabaseManager:
         pitch_used: str,
         status: str = "applied",
         screening_answers: dict[str, Any] | list[dict[str, Any]] | None = None,
+        portal: str = "wellfound",
+        external_job_id: str = "",
+        location: str = "",
     ) -> None:
         """Insert or update a job application record in `applied_jobs`."""
         screening_json = json.dumps(screening_answers or {}, ensure_ascii=False)
         clean_company = " ".join(company.strip().split())
+        d_hash = self.compute_dedupe_hash(clean_company, role, location)
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT INTO applied_jobs (
-                    job_url, company, role, pitch_used, screening_answers_json, status, applied_at
+                    job_url, company, role, pitch_used, screening_answers_json,
+                    status, applied_at, portal, external_job_id, dedupe_hash
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(job_url) DO UPDATE SET
                     company = excluded.company,
                     role = excluded.role,
                     pitch_used = excluded.pitch_used,
                     screening_answers_json = excluded.screening_answers_json,
                     status = excluded.status,
-                    applied_at = excluded.applied_at;
+                    applied_at = excluded.applied_at,
+                    portal = excluded.portal,
+                    external_job_id = CASE
+                        WHEN excluded.external_job_id != '' THEN excluded.external_job_id
+                        ELSE applied_jobs.external_job_id
+                    END,
+                    dedupe_hash = excluded.dedupe_hash;
                 """,
                 (
                     job_url,
@@ -225,6 +355,9 @@ class DatabaseManager:
                     screening_json,
                     status,
                     self._now_iso(),
+                    portal,
+                    external_job_id,
+                    d_hash,
                 ),
             )
 
@@ -234,21 +367,42 @@ class DatabaseManager:
         company: str,
         role: str,
         reason: str,
+        portal: str = "wellfound",
+        external_job_id: str = "",
+        location: str = "",
     ) -> None:
-        """Insert or update a skipped/blocked job in `manual_review`."""
+        """Insert or update a skipped/blocked/review job in `manual_review`."""
         clean_company = " ".join(company.strip().split())
+        d_hash = self.compute_dedupe_hash(clean_company, role, location)
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO manual_review (job_url, company, role, reason, logged_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO manual_review (
+                    job_url, company, role, reason, logged_at, portal, external_job_id, dedupe_hash
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(job_url) DO UPDATE SET
                     company = excluded.company,
                     role = excluded.role,
                     reason = excluded.reason,
-                    logged_at = excluded.logged_at;
+                    logged_at = excluded.logged_at,
+                    portal = excluded.portal,
+                    external_job_id = CASE
+                        WHEN excluded.external_job_id != '' THEN excluded.external_job_id
+                        ELSE manual_review.external_job_id
+                    END,
+                    dedupe_hash = excluded.dedupe_hash;
                 """,
-                (job_url, clean_company, role.strip(), reason, self._now_iso()),
+                (
+                    job_url,
+                    clean_company,
+                    role.strip(),
+                    reason,
+                    self._now_iso(),
+                    portal,
+                    external_job_id,
+                    d_hash,
+                ),
             )
 
     def get_stats(self) -> dict[str, int]:
@@ -340,6 +494,7 @@ class DatabaseManager:
         question_raw: str,
         answer: str,
         source: str = "llm",
+        confidence: float | None = None,
     ) -> dict[str, Any]:
         """Store or update a learned Q&A rule; preserves user-verified answers over LLM updates."""
         q_raw = " ".join((question_raw or "").strip().split())
@@ -349,15 +504,17 @@ class DatabaseManager:
             return {"ok": False, "error": "Question and answer must be non-empty."}
 
         now = self._now_iso()
-        user_approved = 1 if source == "user" else 0
+        is_user_src = source in ("user", "user_verified")
+        user_approved = 1 if is_user_src else 0
+        conf = float(confidence if confidence is not None else (1.0 if is_user_src else 0.78))
         with self._connect() as conn:
             existing = conn.execute(
                 "SELECT id, source, user_approved, times_used FROM learned_qa WHERE question_norm = ? LIMIT 1;",
                 (q_norm,),
             ).fetchone()
             if existing:
-                is_user = existing["source"] == "user" or int(existing["user_approved"] or 0) == 1
-                if is_user and source != "user":
+                is_user = existing["source"] in ("user", "user_verified") or int(existing["user_approved"] or 0) == 1
+                if is_user and not is_user_src:
                     conn.execute(
                         "UPDATE learned_qa SET times_used = times_used + 1, updated_at = ? WHERE id = ?;",
                         (now, existing["id"]),
@@ -366,11 +523,11 @@ class DatabaseManager:
                     conn.execute(
                         """
                         UPDATE learned_qa
-                        SET question_raw = ?, answer_used = ?, source = ?,
+                        SET question_raw = ?, answer_used = ?, source = ?, confidence = ?,
                             user_approved = ?, times_used = times_used + 1, updated_at = ?
                         WHERE id = ?;
                         """,
-                        (q_raw, ans, source, user_approved, now, existing["id"]),
+                        (q_raw, ans, source, conf, user_approved, now, existing["id"]),
                     )
                 row_id = int(existing["id"])
             else:
@@ -378,20 +535,27 @@ class DatabaseManager:
                     """
                     INSERT INTO learned_qa (
                         question_norm, question_raw, field_type, answer_used,
-                        source, role_context_sample, times_used, user_approved, updated_at
+                        source, confidence, role_context_sample, times_used, user_approved, updated_at
                     )
-                    VALUES (?, ?, 'textarea', ?, ?, '', 1, ?, ?);
+                    VALUES (?, ?, 'textarea', ?, ?, ?, '', 1, ?, ?);
                     """,
-                    (q_norm, q_raw, ans, source, user_approved, now),
+                    (q_norm, q_raw, ans, source, conf, user_approved, now),
                 )
                 row_id = int(cur.lastrowid or 0)
-        return {"ok": True, "id": row_id, "question_key": q_norm, "source": source}
+        return {
+            "ok": True,
+            "id": row_id,
+            "question_key": q_norm,
+            "source": source,
+            "confidence": conf,
+        }
 
     @staticmethod
     def _row_to_qa_dict(row: sqlite3.Row) -> dict[str, Any]:
         d = dict(row)
         d["answer"] = d.get("answer_used", "")
         d["question_key"] = d.get("question_norm", "")
+        d["confidence"] = float(d.get("confidence", 0.75) or 0.75)
         return d
 
     def find_learned_qa(self, question_raw: str) -> dict[str, Any] | None:
@@ -412,7 +576,7 @@ class DatabaseManager:
                 return None
 
             rows = conn.execute(
-                "SELECT * FROM learned_qa ORDER BY CASE WHEN source = 'user' OR user_approved = 1 THEN 0 ELSE 1 END, times_used DESC;"
+                "SELECT * FROM learned_qa ORDER BY CASE WHEN source IN ('user', 'user_verified') OR user_approved = 1 THEN 0 ELSE 1 END, times_used DESC;"
             ).fetchall()
 
         best_row: dict[str, Any] | None = None
@@ -423,7 +587,7 @@ class DatabaseManager:
                 continue
             union = target_tokens | cand_tokens
             score = len(target_tokens & cand_tokens) / len(union) if union else 0.0
-            if row["source"] == "user" or int(row["user_approved"] or 0) == 1:
+            if row["source"] in ("user", "user_verified") or int(row["user_approved"] or 0) == 1:
                 score += 0.05
             if score >= 0.78 and score > best_score:
                 best_score = score
@@ -443,9 +607,9 @@ class DatabaseManager:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT id, question_norm, question_raw, answer_used, source, times_used, user_approved, updated_at
+                SELECT id, question_norm, question_raw, answer_used, source, confidence, times_used, user_approved, updated_at
                 FROM learned_qa
-                ORDER BY CASE WHEN source = 'user' OR user_approved = 1 THEN 0 ELSE 1 END, times_used DESC, id DESC
+                ORDER BY CASE WHEN source IN ('user', 'user_verified') OR user_approved = 1 THEN 0 ELSE 1 END, times_used DESC, id DESC
                 LIMIT ?;
                 """,
                 (limit,),
@@ -462,7 +626,7 @@ class DatabaseManager:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT job_url, company, role, pitch_used, screening_answers_json, status, applied_at
+                SELECT job_url, company, role, pitch_used, screening_answers_json, status, applied_at, portal
                 FROM applied_jobs
                 ORDER BY id DESC
                 LIMIT ?;
@@ -484,6 +648,7 @@ class DatabaseManager:
                     "screening_answers": screening,
                     "status": row["status"],
                     "applied_at": row["applied_at"],
+                    "portal": row["portal"] if "portal" in row.keys() else "wellfound",
                 }
             )
         return results
@@ -496,8 +661,12 @@ class DatabaseManager:
             return "llm_unavailable"
         if "location" in low or "timezone" in low:
             return "location_blocked"
-        if "external ats" in low or "target=_blank" in low:
+        if "external ats" in low or "external_handoff" in low or "target=_blank" in low:
             return "external_ats"
+        if "awaiting_review" in low or "assist prefill" in low or "custom question" in low:
+            return "awaiting_review"
+        if "captcha" in low or "checkpoint" in low or "2fa" in low or "rate limit" in low:
+            return "checkpoint_blocked"
         if "submit_unconfirmed" in low:
             return "submit_unconfirmed"
         if "submit" in low or "required field" in low or "modal" in low:
@@ -509,7 +678,7 @@ class DatabaseManager:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT job_url, company, role, reason, logged_at
+                SELECT job_url, company, role, reason, logged_at, portal
                 FROM manual_review
                 ORDER BY id DESC
                 LIMIT ?;

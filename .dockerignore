@@ -4,5 +4,6 @@
 __pycache__/
 applications.db*
 playwright_profile/
+playwright_profile_linkedin/
 debug_shots/
 *.log

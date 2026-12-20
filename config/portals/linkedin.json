@@ -1,0 +1,72 @@
+{
+  "portal": "linkedin",
+  "base_url": "https://www.linkedin.com",
+  "search_url_template": "https://www.linkedin.com/jobs/search/?keywords={query}&location={location}&f_E=2%2C3&f_AL=true",
+  "login_url": "https://www.linkedin.com/login",
+  "profile_dir": "playwright_profile_linkedin",
+  "mode": "assist_prefill",
+  "pacing": {
+    "min_delay_seconds": 3.0,
+    "max_delay_seconds": 6.5,
+    "session_cap": 15
+  },
+  "safety": {
+    "pause_before_final_submit": true,
+    "stop_on_checkpoint_urls": [
+      "/checkpoint/",
+      "/uas/login",
+      "/authwall",
+      "/challenge"
+    ],
+    "captcha_text_cues": [
+      "let's do a quick security check",
+      "verify you are human",
+      "unusual activity",
+      "security verification",
+      "enter the code",
+      "too many requests"
+    ]
+  },
+  "selectors": {
+    "job_card": "li.jobs-search-results__list-item, div.job-card-container, [data-occludable-job-id]",
+    "card_title": "a.job-card-list__title, a.job-card-container__link, [data-control-name='job_card_title']",
+    "card_company": ".job-card-container__primary-description, .artdeco-entity-lockup__subtitle",
+    "card_location": ".job-card-container__metadata-item, .artdeco-entity-lockup__caption",
+    "easy_apply_badge": ".job-card-container__apply-method, :text('Easy Apply')",
+    "detail_container": ".jobs-search__job-details--container, .jobs-details__main-content",
+    "detail_description": "#job-details, .jobs-description__content, .jobs-box__html-content",
+    "apply_button": [
+      "button.jobs-apply-button",
+      "button:has-text('Easy Apply')",
+      "a.jobs-apply-button"
+    ],
+    "modal": [
+      "div.jobs-easy-apply-modal[role='dialog']",
+      ".artdeco-modal[role='dialog']"
+    ],
+    "modal_next_button": [
+      "button[aria-label='Continue to next step']",
+      "button:has-text('Next')",
+      "button:has-text('Review')"
+    ],
+    "modal_submit_button": [
+      "button[aria-label='Submit application']",
+      "button:has-text('Submit application')"
+    ],
+    "modal_dismiss_button": [
+      "button[aria-label='Dismiss']",
+      ".artdeco-modal__dismiss"
+    ],
+    "modal_inputs": "input[type='text'], input[type='number'], textarea, select"
+  },
+  "default_searches": [
+    {
+      "query": "AI Engineer OR ML Engineer OR Forward Deployed Engineer",
+      "location": "Bengaluru, Karnataka, India"
+    },
+    {
+      "query": "Backend Engineer Python OR Software Engineer",
+      "location": "India"
+    }
+  ]
+}

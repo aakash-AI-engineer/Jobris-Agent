@@ -7,6 +7,7 @@ import logging
 import os
 import sys
 
+from adapters.linkedin import LinkedInAdapter
 from config import BASE_DIR, DAILY_APPLICATION_CAP, LLMConfig
 from dashboard import run_dashboard
 from db import DatabaseManager
@@ -114,6 +115,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--portal",
+        choices=["wellfound", "linkedin"],
+        default="wellfound",
+        help="Target job portal (default: wellfound; linkedin runs in Assist / Prefill mode).",
+    )
+    parser.add_argument(
+        "--query",
+        type=str,
+        default="",
+        help="Optional search query override (used by --portal linkedin).",
+    )
+    parser.add_argument(
+        "--location",
+        type=str,
+        default="",
+        help="Optional search location override (used by --portal linkedin).",
+    )
+    parser.add_argument(
         "--host",
         type=str,
         default=os.getenv("HOST", "127.0.0.1"),
@@ -218,6 +237,21 @@ def main(argv: list[str] | None = None) -> int:
         ok, msg, _ = pitch_generator.health_check()
         print(msg)
         return 0 if ok else 1
+
+    if args.portal == "linkedin":
+        linkedin = LinkedInAdapter(
+            db=db,
+            pitch_generator=pitch_generator,
+            assist_mode=True,
+            session_cap=args.cap,
+        )
+        if args.login:
+            linkedin.login_mode(interactive_stdin=True)
+        elif args.dry_run:
+            linkedin.run(dry_run=True, query=args.query, location=args.location)
+        elif args.run:
+            linkedin.run(dry_run=False, query=args.query, location=args.location)
+        return 0
 
     agent = WellfoundAgent(
         db=db,

@@ -701,9 +701,16 @@
             <div class="panel-head"><h3>🚀 Agent Run Settings</h3></div>
             <div class="form-grid">
               <div>
+                <label for="cfgPortal">Portal Connector</label>
+                <select id="cfgPortal">
+                  <option value="wellfound">Wellfound (Live Auto-Apply)</option>
+                  <option value="linkedin">LinkedIn (Assist / Prefill)</option>
+                </select>
+              </div>
+              <div>
                 <label for="cfgMode">Execution Mode</label>
                 <select id="cfgMode">
-                  <option value="run">LIVE (Visible Chrome + Submit)</option>
+                  <option value="run">LIVE / Assist Prefill</option>
                   <option value="dry_run">DRY-RUN (Draft Only)</option>
                   <option value="login">Login Browser Only</option>
                 </select>
@@ -715,6 +722,14 @@
               <div>
                 <label for="cfgPages">Pages Per Search URL</label>
                 <input id="cfgPages" type="number" min="1" max="10" value="3" />
+              </div>
+              <div>
+                <label for="cfgQuery">LinkedIn Query (Optional)</label>
+                <input id="cfgQuery" placeholder="AI Engineer OR Backend OR FDE" />
+              </div>
+              <div>
+                <label for="cfgLocation">LinkedIn Location (Optional)</label>
+                <input id="cfgLocation" placeholder="Bengaluru, India" />
               </div>
             </div>
             <label class="check-row">
@@ -880,12 +895,15 @@
     }
 
     async function startCustomRun() {
+      const portal = document.getElementById('cfgPortal').value;
       const mode = document.getElementById('cfgMode').value;
       const daily_cap = parseInt(document.getElementById('cfgCap').value || '50', 10);
       const max_pages = parseInt(document.getElementById('cfgPages').value || '3', 10);
+      const query = document.getElementById('cfgQuery').value.trim();
+      const location = document.getElementById('cfgLocation').value.trim();
       const allow_fallback = document.getElementById('cfgAllowFallback').checked;
       try {
-        const res = await postJson('/api/start', { mode, daily_cap, max_pages, allow_fallback });
+        const res = await postJson('/api/start', { portal, mode, daily_cap, max_pages, query, location, allow_fallback });
         document.getElementById('cfgRunMsg').textContent = res.ok ? res.message : (res.error || 'Error');
       } catch (e) {
         document.getElementById('cfgRunMsg').textContent = 'Local engine offline.';
